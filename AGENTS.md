@@ -15,3 +15,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Project skills
+
+Read the matching skill in `.cursor/skills/` before changing this project:
+
+- `gas-architecture` — structure, server-action pattern, auth/RLS model, UI conventions (start here)
+- `gas-database-changes` — migrations, RLS, SQL tests, adding a field end-to-end
+- `gas-bookings-pricing` — availability, booking overlap, status sync, lifecycles, pricing/GST maths
+- `gas-proposal-exports` — PDF/PPTX pitch templates and preview workflow
+- `gas-setup-deploy` — env, Supabase setup, first admin, Vercel, troubleshooting
+
+Before finishing: `npm run typecheck && npm run lint && npm run build` (+ `npm run test:db` for SQL,
+`npm run sample:proposal` for proposal templates).

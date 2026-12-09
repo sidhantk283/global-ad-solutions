@@ -1,26 +1,100 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@theme {
+  /* Neutrals named "navy" so existing utilities pick up the card's black. */
+  --color-navy-50: #f7f7f7;
+  --color-navy-100: #ececec;
+  --color-navy-200: #d6d6d6;
+  --color-navy-300: #a3a3a3;
+  --color-navy-400: #737373;
+  --color-navy-500: #525252;
+  --color-navy-600: #3d3d3d;
+  --color-navy-700: #2a2a2a;
+  --color-navy-800: #171717;
+  --color-navy-900: #0a0a0a;
+  --color-navy-950: #000000;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* Accent named "gold": the wordmark red sampled from the logo (#fc040c). */
+  --color-gold-50: #fff5f5;
+  --color-gold-100: #ffe3e3;
+  --color-gold-200: #ffc5c6;
+  --color-gold-300: #ff8a8c;
+  --color-gold-400: #ff3a40;
+  --color-gold-500: #fc040c;
+  --color-gold-600: #d10009;
+  --color-gold-700: #a80007;
+  --color-gold-800: #7a0005;
+  --color-gold-900: #4c0003;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-oswald), ui-sans-serif, system-ui, sans-serif;
+
+  --animate-fade-up: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-white font-sans text-navy-950;
+  }
+  ::selection {
+    @apply bg-gold-200 text-navy-950;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold tracking-[0.2em] text-gold-600 uppercase;
+  }
+  .input {
+    @apply block w-full rounded-lg border border-navy-200 bg-white px-3 py-2 text-sm text-navy-950 shadow-sm transition placeholder:text-navy-300 focus:border-gold-500 focus:ring-2 focus:ring-gold-200 focus:outline-none disabled:bg-navy-50;
+  }
+  .input[aria-invalid="true"] {
+    @apply border-rose-400 focus:border-rose-500 focus:ring-rose-200;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-semibold tracking-wide text-navy-700 uppercase;
+  }
+  .card {
+    @apply rounded-2xl border border-navy-100 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.16)];
+  }
+  .table-base {
+    @apply w-full text-left text-sm;
+  }
+  .table-base th {
+    @apply border-b border-navy-100 bg-navy-50/60 px-4 py-3 text-xs font-semibold tracking-wide text-navy-600 uppercase;
+  }
+  .table-base td {
+    @apply border-b border-navy-50 px-4 py-3 align-top;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.leaflet-container {
+  font-family: var(--font-sans);
+  z-index: 0;
 }
