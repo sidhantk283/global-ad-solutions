@@ -1,4 +1,5 @@
 import type { CartItem } from "@/components/public/enquiry-cart";
+import { formatNumber } from "@/lib/format";
 import { effectiveMonthlyRate } from "@/lib/pricing";
 import type { AppSettings, HoardingWithPhotos } from "@/lib/types";
 
@@ -22,6 +23,28 @@ export function toCartItem(h: HoardingWithPhotos, settings: AppSettings): CartIt
     monthlyRate: effectiveMonthlyRate(h, settings),
     photo: primaryPhoto(h),
   };
+}
+
+/** Second photo for media plans: a night view when one exists, otherwise the next photo. */
+export function secondaryPhoto(h: Pick<HoardingWithPhotos, "hoarding_photos">) {
+  const [, ...rest] = h.hoarding_photos ?? [];
+  return (rest.find((p) => p.kind === "night") ?? rest[0])?.url;
+}
+
+export function lightingLabel(h: Pick<HoardingWithPhotos, "illumination" | "lighting_timings">) {
+  return [h.illumination, h.lighting_timings].filter(Boolean).join(" · ");
+}
+
+/** Extra site facts printed under the map in media plans. */
+export function siteNotes(
+  h: Pick<HoardingWithPhotos, "facing" | "visibility_notes" | "landmarks" | "other_charges" | "other_charges_note">,
+) {
+  return [
+    h.facing && `Traffic direction: ${h.facing}`,
+    h.visibility_notes,
+    h.landmarks && `Landmarks: ${h.landmarks}`,
+    h.other_charges ? `Other charges: Rs. ${formatNumber(h.other_charges)} one-time${h.other_charges_note ? ` (${h.other_charges_note})` : ""}` : "",
+  ].filter(Boolean) as string[];
 }
 
 export function googleMapsUrl(h: Pick<HoardingWithPhotos, "maps_url" | "lat" | "lng">) {

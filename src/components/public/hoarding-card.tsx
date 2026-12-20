@@ -1,9 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import { MapPin, Maximize2 } from "lucide-react";
+import { MapPin, Maximize2, ShieldCheck } from "lucide-react";
 import { HoardingStatusBadge } from "@/components/ui/badges";
-import { formatINR, formatNumber, formatSize } from "@/lib/format";
+import { formatINR, formatNumber, formatSize, todayISO } from "@/lib/format";
 import { locationLabel, primaryPhoto, toCartItem } from "@/lib/hoarding-view";
+import { isPermissionVerified } from "@/lib/permissions";
 import { effectiveMonthlyRate, hasDiscount } from "@/lib/pricing";
 import type { AppSettings, HoardingWithPhotos } from "@/lib/types";
 import { AddToEnquiryButton } from "./cart-button";
@@ -57,6 +58,11 @@ export function HoardingCard({ hoarding, settings }: { hoarding: HoardingWithPho
             {formatSize(hoarding.width_ft, hoarding.height_ft)}
           </span>
           <span className="text-navy-400">{formatNumber(hoarding.area_sqft)} sq.ft</span>
+          {isPermissionVerified(hoarding, todayISO()) ? (
+            <span className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-emerald-700" title="Permission verified by GoanAds">
+              <ShieldCheck className="size-3.5" /> Verified
+            </span>
+          ) : null}
         </div>
         <div className="mt-auto flex items-end justify-between gap-3 pt-5">
           <div>

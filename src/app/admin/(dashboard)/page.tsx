@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Download, FilePlus2, Plus } from "lucide-react";
+import { ArrowRight, Download, FilePlus2, Plus, ShieldAlert } from "lucide-react";
 import { EnquiryStatusBadge } from "@/components/ui/badges";
 import { ButtonLink } from "@/components/ui/button";
 import { DownloadLink } from "@/components/ui/download-link";
@@ -7,12 +7,15 @@ import { PageHeader, StatCard } from "@/components/ui/misc";
 import { requireStaff } from "@/lib/auth";
 import { currentAndUpcoming } from "@/lib/bookings";
 import { formatDate, formatDateRange, formatINR, todayISO } from "@/lib/format";
+import { PERMISSION_WARNING_DAYS, permissionState } from "@/lib/permissions";
 import { campaignMonths } from "@/lib/pricing";
 import { HOARDING_STATUS_META } from "@/lib/status";
 import { createClient } from "@/lib/supabase/server";
-import { HOARDING_STATUSES, type Enquiry, type HoardingStatus } from "@/lib/types";
+import { HOARDING_STATUSES, type Enquiry, type Hoarding, type HoardingStatus } from "@/lib/types";
 
 export const metadata = { title: "Dashboard" };
+
+type PermissionRow = Pick<Hoarding, "permission_status" | "permission_number" | "permission_expiry" | "permission_verified_at">;
 
 // Fixed labels: ICU abbreviates September as "Sept", which wraps under the narrow bars.
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -29,7 +32,10 @@ export default async function DashboardPage() {
   const today = todayISO();
   const [{ data: hoardings }, { count: enquiryCount }, { count: newEnquiries }, { count: bookingCount }, { data: recent }, { data: bookingItems }, { count: proposalCount }] =
     await Promise.all([
-      supabase.from("hoardings").select("status"),
+      supabase
+        .from("hoardings")
+        .select("id, code, name, status, permission_status, permission_number, permission_expiry, permission_verified_at")
+        .is("archived_at", null),
       supabase.from("enquiries").select("id", { count: "exact", head: true }),
       supabase.from("enquiries").select("id", { count: "exact", head: true }).eq("status", "new"),
       supabase.from("bookings").select("id", { count: "exact", head: true }).eq("status", "confirmed"),
@@ -44,6 +50,11 @@ export default async function DashboardPage() {
   const statusCounts = Object.fromEntries(HOARDING_STATUSES.map((s) => [s, 0])) as Record<HoardingStatus, number>;
   for (const h of hoardings ?? []) statusCounts[h.status as HoardingStatus]++;
   const total = hoardings?.length ?? 0;
+  const renewals = (hoardings ?? [])
+    .map((h) => ({ ...h, state: permissionState(h as PermissionRow, today) }))
+    .filter((h) => h.state === "expired" || h.state === "expiring")
+    .sort((a, b) => String(a.permission_expiry).localeCompare(String(b.permission_expiry)));
+  const unrecorded = (hoardings ?? []).filter((h) => permissionState(h as PermissionRow, today) === "missing").length;
 
   type Item = { start_date: string; end_date: string; monthly_rate: number; hoardings: { code: string; name: string } | null; bookings: { id: string; code: string; status: string; clients: { company: string } | null } | null };
   const items = (bookingItems ?? []) as unknown as Item[];
@@ -85,7 +96,12 @@ export default async function DashboardPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total hoardings" value={total} hint={`${occupancy}% currently booked`} />
-        <StatCard label="Available" value={statusCounts.available} hint={`${statusCounts.temporarily_unavailable + statusCounts.under_maintenance} unavailable / maintenance`} accent />
+        <StatCard
+          label="Available"
+          value={statusCounts.available}
+          hint={`${statusCounts.reserved} reserved · ${statusCounts.under_maintenance + statusCounts.inactive} maintenance / inactive`}
+          accent
+        />
         <StatCard label="Booked now" value={statusCounts.booked} hint={`${bookingCount ?? 0} confirmed booking${bookingCount === 1 ? "" : "s"}`} />
         <StatCard label="Enquiries" value={enquiryCount ?? 0} hint={`${newEnquiries ?? 0} new · ${proposalCount ?? 0} open pitches`} />
       </div>
@@ -124,6 +140,27 @@ export default async function DashboardPage() {
             ))}
           </ul>
           <Link href="/admin/map" className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-navy-800 hover:text-gold-700">Open map <ArrowRight className="size-4" /></Link>
+
+          <h3 className="mt-8 flex items-center gap-2 font-display text-base font-semibold">
+            <ShieldAlert className="size-4 text-amber-600" /> Permission renewals
+          </h3>
+          <p className="text-xs text-navy-500">Expired, or expiring in the next {PERMISSION_WARNING_DAYS} days</p>
+          <ul className="mt-3 divide-y divide-navy-50">
+            {renewals.map((h) => (
+              <li key={h.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <Link href={`/admin/hoardings/${h.id}`} className="min-w-0 truncate hover:underline">
+                  <span className="font-semibold text-gold-700">{h.code}</span> {h.name}
+                </Link>
+                <span className={`text-xs whitespace-nowrap ${h.state === "expired" ? "font-semibold text-rose-700" : "text-amber-700"}`}>
+                  {h.state === "expired" ? "Expired" : "Expires"} {formatDate(h.permission_expiry)}
+                </span>
+              </li>
+            ))}
+            {!renewals.length ? <li className="py-2 text-sm text-navy-500">Nothing due.</li> : null}
+          </ul>
+          {unrecorded ? (
+            <p className="mt-2 text-xs text-navy-500">{unrecorded} site{unrecorded === 1 ? " has" : "s have"} no permission details recorded yet.</p>
+          ) : null}
         </section>
       </div>
 

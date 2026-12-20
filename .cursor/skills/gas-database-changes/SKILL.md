@@ -7,8 +7,10 @@ description: Workflow for changing the Supabase schema of the Global Ad Solution
 
 ## Rules
 
-1. **Never edit `0001_init.sql`** once a project is live. Add `supabase/migrations/NNNN_short_name.sql`
-   (next number, zero-padded). The test runner applies every `.sql` file in name order.
+1. **Never edit an applied migration** (0001–0005 are live). Add `supabase/migrations/NNNN_short_name.sql`
+   (next number, zero-padded). Both `npm run db:migrate` and the test runner apply each file separately, in name
+   order, each in its own transaction. To test a data migration, seed "before" rows in the runner's
+   `if (m.name.startsWith("NNNN"))` hook (see the 0005 legacy-ID seed).
 2. Every new table: `alter table … enable row level security;` plus explicit policies using
    `public.is_staff()` (read), `public.can_edit()` (write), `public.is_admin()` (delete/settings).
    Public (anon) access only for data that is safe to publish — mirror the `hoardings` "published" policy.
@@ -19,6 +21,11 @@ description: Workflow for changing the Supabase schema of the Global Ad Solution
 5. Don't name functions after reserved words (`current_role`, `user`, …).
 6. Use `create … if not exists` / `create or replace` so a migration can be re-run safely where possible.
 7. Booking overlap is enforced by the exclusion constraint on `booking_hoardings` — never replace it with app-only checks.
+8. **Nothing is hard-deleted** from inventory: hoardings have no delete policy; use `archived_at` (archive/restore
+   actions). Public policies, `hoarding_booked_windows` and `submit_enquiry` must exclude archived rows.
+9. Trust fields are guarded in SQL, not just the UI: `hoarding_permission_guard` lets only admins set
+   `permission_verified_at` (needs `approved` + a number), stamps `permission_verified_by`, and clears the
+   verification when status/number/expiry change. Follow this pattern for any future "verified" flag.
 
 ## Workflow
 
@@ -28,8 +35,8 @@ description: Workflow for changing the Supabase schema of the Global Ad Solution
 - [ ] npm run test:db  → must print "ALL CHECKS PASSED"
 - [ ] Update TypeScript (types.ts, validation.ts, data/*.ts)
 - [ ] Update UI + exports
-- [ ] npm run typecheck && npm run lint && npm run build
-- [ ] Tell the user to run the new migration in Supabase → SQL Editor
+- [ ] npm run typecheck && npm run lint && npm test && npm run build
+- [ ] With the user's approval: npm run backup, then npm run db:migrate (applies only new files)
 ```
 
 Test helper usage inside `migration.test.mjs`:
@@ -42,7 +49,8 @@ const anon = await as("anon", null, `select * from public.things`); // expect 0 
 
 ## Adding a field to hoardings (end-to-end checklist)
 
-Use an existing field such as `illumination` as the template — search for it and mirror each hit:
+Use an existing field such as `lighting_timings` (text) or `other_charges` (numeric) as the template — search
+for it and mirror each hit:
 
 | Step | File |
 | --- | --- |
@@ -60,7 +68,10 @@ New clients fields follow the same path via `clientSchema` and `clients/client-f
 
 ## Adding a status value
 
-Postgres enums: `alter type public.enquiry_status add value 'on_hold';` (own migration, cannot run inside a
-transaction with code that uses the value). Then update the constant array in `src/lib/types.ts` and
-`src/lib/status.ts` (label + colour). Hoarding statuses also affect `sync_hoarding_statuses()` — it only
-toggles `available` ↔ `booked`; manual statuses are preserved.
+Postgres enums: `alter type public.enquiry_status add value 'on_hold';` (own migration — see `0004` — because a
+new value can't be used in the transaction that adds it). Then update the constant array in `src/lib/types.ts`
+and `src/lib/status.ts` (label + colour). Enum values can't be dropped: retire one with a data update plus a
+check constraint (see `hoardings_status_supported` retiring `temporarily_unavailable`). Hoarding statuses also
+affect `sync_hoarding_statuses()` — `available`/`reserved` → `booked` when a booking covers today, `booked` →
+`available` when none does; `under_maintenance` and `inactive` are preserved. Public-facing status lists use
+`PUBLIC_HOARDING_STATUSES` (no `inactive`).

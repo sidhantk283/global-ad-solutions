@@ -13,6 +13,7 @@ const NUMERIC_FIELDS = [
   "gst_percent",
   "discount_percent",
   "campaign_price",
+  "other_charges",
 ] as const;
 
 /** Postgres numeric columns arrive as strings; normalise once at the boundary. */
@@ -40,6 +41,8 @@ export interface HoardingFilters {
   maxArea?: number;
   budget?: number;
   sort?: "price_asc" | "price_desc" | "size_asc" | "size_desc" | "location" | "newest";
+  /** Admin only: show archived sites instead of live ones. */
+  archived?: boolean;
 }
 
 export function parseHoardingFilters(sp: Record<string, string | string[] | undefined>): HoardingFilters {
@@ -61,14 +64,20 @@ export function parseHoardingFilters(sp: Record<string, string | string[] | unde
     maxArea: numOrUndef("maxArea"),
     budget: numOrUndef("budget"),
     sort: sort && ["price_asc", "price_desc", "size_asc", "size_desc", "location", "newest"].includes(sort) ? sort : undefined,
+    archived: str("archived") === "1" || undefined,
   };
 }
 
+/**
+ * Public callers get published, non-archived, non-inactive sites. Staff (`includeUnpublished`)
+ * also get unpublished and inactive ones; archived sites only appear with `filters.archived`.
+ */
 export async function listHoardings(filters: HoardingFilters = {}, opts: { includeUnpublished?: boolean } = {}) {
   const supabase = await createClient();
   let query = supabase.from("hoardings").select("*, hoarding_photos(*)");
 
-  if (!opts.includeUnpublished) query = query.eq("is_published", true);
+  if (!opts.includeUnpublished) query = query.eq("is_published", true).neq("status", "inactive");
+  query = opts.includeUnpublished && filters.archived ? query.not("archived_at", "is", null) : query.is("archived_at", null);
   if (filters.district) query = query.eq("district", filters.district);
   if (filters.road) query = query.eq("road", filters.road);
   if (filters.status) query = query.eq("status", filters.status);
@@ -109,14 +118,18 @@ export async function listHoardings(filters: HoardingFilters = {}, opts: { inclu
   return (data ?? []).map((h) => normaliseHoarding(h)) as HoardingWithPhotos[];
 }
 
+/** Finds a hoarding by its current ID or a previous one (callers redirect when `code` differs). */
 export const getHoardingByCode = cache(async (code: string) => {
+  const wanted = code.trim().toUpperCase();
+  if (!/^[A-Z0-9-]{1,30}$/.test(wanted)) return null;
   const supabase = await createClient();
   const { data } = await supabase
     .from("hoardings")
     .select("*, hoarding_photos(*)")
-    .eq("code", code.toUpperCase())
-    .maybeSingle();
-  return data ? (normaliseHoarding(data) as HoardingWithPhotos) : null;
+    .or(`code.eq.${wanted},previous_codes.cs.{${wanted}}`)
+    .limit(5);
+  const match = data?.find((h) => h.code === wanted) ?? data?.[0];
+  return match ? (normaliseHoarding(match) as HoardingWithPhotos) : null;
 });
 
 export async function getHoardingById(id: string) {
@@ -127,7 +140,12 @@ export async function getHoardingById(id: string) {
 
 export async function getFilterOptions() {
   const supabase = await createClient();
-  const { data } = await supabase.from("hoardings").select("district, road").eq("is_published", true);
+  const { data } = await supabase
+    .from("hoardings")
+    .select("district, road")
+    .eq("is_published", true)
+    .neq("status", "inactive")
+    .is("archived_at", null);
   const districts = [...new Set((data ?? []).map((r) => r.district).filter(Boolean))].sort();
   const roads = [...new Set((data ?? []).map((r) => r.road).filter(Boolean))].sort();
   return { districts, roads };

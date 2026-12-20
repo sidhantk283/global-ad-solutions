@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { clsx } from "clsx";
+import { Moon } from "lucide-react";
 import type { HoardingPhoto } from "@/lib/types";
 import { PhotoPlaceholder } from "./hoarding-card";
 
@@ -18,6 +19,11 @@ export function PhotoGallery({ photos, alt }: { photos: HoardingPhoto[]; alt: st
         ) : (
           <PhotoPlaceholder />
         )}
+        {current?.kind === "night" ? (
+          <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-md bg-navy-950/85 px-2.5 py-1 text-xs font-semibold text-white">
+            <Moon className="size-3.5 text-gold-500" /> Night view
+          </span>
+        ) : null}
       </div>
       {photos.length > 1 ? (
         <div className="mt-3 grid grid-cols-5 gap-2">
@@ -32,7 +38,12 @@ export function PhotoGallery({ photos, alt }: { photos: HoardingPhoto[]; alt: st
               )}
               aria-label={`Show photo ${i + 1}`}
             >
-              <Image src={p.url} alt={p.caption || `${alt} photo ${i + 1}`} fill sizes="120px" className="object-cover" />
+              <Image src={p.url} alt={p.caption || `${alt} ${p.kind === "night" ? "night view" : `photo ${i + 1}`}`} fill sizes="120px" className="object-cover" />
+              {p.kind === "night" ? (
+                <span className="absolute right-1 bottom-1 rounded bg-navy-950/85 p-0.5" title="Night view">
+                  <Moon className="size-3 text-gold-500" />
+                </span>
+              ) : null}
             </button>
           ))}
         </div>

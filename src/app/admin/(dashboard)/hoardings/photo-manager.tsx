@@ -3,14 +3,14 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { ArrowLeft, ArrowRight, ImagePlus, RefreshCw, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, ImagePlus, Moon, RefreshCw, Star, Sun, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/misc";
 import { PHOTO_BUCKET } from "@/lib/env";
 import { resizeToJpeg } from "@/lib/image-resize";
 import { createClient } from "@/lib/supabase/client";
 import type { HoardingPhoto } from "@/lib/types";
-import { addPhoto, deletePhoto, reorderPhotos } from "./actions";
+import { addPhoto, deletePhoto, reorderPhotos, setPhotoKind } from "./actions";
 
 export function PhotoManager({ hoardingId, photos, canEdit }: { hoardingId: string; photos: HoardingPhoto[]; canEdit: boolean }) {
   const router = useRouter();
@@ -77,6 +77,14 @@ export function PhotoManager({ hoardingId, photos, canEdit }: { hoardingId: stri
     });
   }
 
+  function toggleKind(photo: HoardingPhoto) {
+    startTransition(async () => {
+      const res = await setPhotoKind(photo.id, photo.kind === "night" ? "day" : "night");
+      if (!res.ok) setError(res.error);
+      router.refresh();
+    });
+  }
+
   function remove(photo: HoardingPhoto) {
     if (!confirm("Delete this photo?")) return;
     startTransition(async () => {
@@ -91,7 +99,9 @@ export function PhotoManager({ hoardingId, photos, canEdit }: { hoardingId: stri
       <div className="flex items-center justify-between gap-4">
         <div>
           <h2 className="font-display text-lg font-semibold">Photographs</h2>
-          <p className="text-xs text-navy-500">First photo is the cover. Images are resized and stored as JPEG.</p>
+          <p className="text-xs text-navy-500">
+            First photo is the cover. Mark lit-up evening shots as night views with the moon button. Images are resized and stored as JPEG.
+          </p>
         </div>
         {canEdit ? (
           <Button type="button" variant="outline" disabled={busy} onClick={() => inputRef.current?.click()}>
@@ -110,6 +120,11 @@ export function PhotoManager({ hoardingId, photos, canEdit }: { hoardingId: stri
               <div className="relative aspect-[4/3] bg-navy-50">
                 <Image src={p.url} alt={p.caption || `Photo ${i + 1}`} fill sizes="300px" className="object-cover" />
                 {i === 0 ? <span className="absolute top-2 left-2 rounded bg-gold-500 px-2 py-0.5 text-[10px] font-bold text-navy-950">COVER</span> : null}
+                {p.kind === "night" ? (
+                  <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded bg-navy-950/85 px-2 py-0.5 text-[10px] font-bold text-white">
+                    <Moon className="size-3" /> NIGHT
+                  </span>
+                ) : null}
               </div>
               {canEdit ? (
                 <figcaption className="flex items-center justify-between gap-1 p-2">
@@ -117,6 +132,9 @@ export function PhotoManager({ hoardingId, photos, canEdit }: { hoardingId: stri
                     <IconBtn label="Move left" onClick={() => move(i, -1)} disabled={i === 0}><ArrowLeft className="size-3.5" /></IconBtn>
                     <IconBtn label="Move right" onClick={() => move(i, 1)} disabled={i === photos.length - 1}><ArrowRight className="size-3.5" /></IconBtn>
                     <IconBtn label="Make cover" onClick={() => makeCover(i)} disabled={i === 0}><Star className="size-3.5" /></IconBtn>
+                    <IconBtn label={p.kind === "night" ? "Mark as day view" : "Mark as night view"} onClick={() => toggleKind(p)}>
+                      {p.kind === "night" ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+                    </IconBtn>
                   </div>
                   <div className="flex gap-1">
                     <IconBtn

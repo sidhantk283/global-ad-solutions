@@ -1,5 +1,16 @@
-export const HOARDING_STATUSES = ["available", "booked", "temporarily_unavailable", "under_maintenance"] as const;
+export const HOARDING_STATUSES = ["available", "reserved", "booked", "under_maintenance", "inactive"] as const;
 export type HoardingStatus = (typeof HOARDING_STATUSES)[number];
+/** Inactive sites are hidden from the public catalogue entirely. */
+export const PUBLIC_HOARDING_STATUSES = ["available", "reserved", "booked", "under_maintenance"] as const satisfies readonly HoardingStatus[];
+
+export const DISTRICTS = ["North Goa", "South Goa"] as const;
+export type District = (typeof DISTRICTS)[number];
+
+export const PERMISSION_STATUSES = ["not_recorded", "applied", "approved", "not_required"] as const;
+export type PermissionStatus = (typeof PERMISSION_STATUSES)[number];
+
+export const PHOTO_KINDS = ["day", "night"] as const;
+export type PhotoKind = (typeof PHOTO_KINDS)[number];
 
 export const ENQUIRY_STATUSES = ["new", "in_discussion", "pitched", "won", "lost", "closed"] as const;
 export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number];
@@ -40,6 +51,7 @@ export interface HoardingPhoto {
   url: string;
   caption: string;
   sort_order: number;
+  kind: PhotoKind;
 }
 
 export interface Hoarding {
@@ -61,14 +73,25 @@ export interface Hoarding {
   height_ft: number;
   area_sqft: number;
   illumination: string;
+  lighting_timings: string;
   facing: string;
   monthly_price: number;
   gst_percent: number | null;
   discount_percent: number | null;
   campaign_price: number | null;
+  other_charges: number | null;
+  other_charges_note: string;
+  additional_notes: string;
+  permission_status: PermissionStatus;
+  permission_number: string;
+  permission_expiry: string | null;
+  permission_verified_at: string | null;
+  permission_verified_by: string | null;
   status: HoardingStatus;
   is_featured: boolean;
   is_published: boolean;
+  archived_at: string | null;
+  previous_codes: string[];
   created_at: string;
   updated_at: string;
 }

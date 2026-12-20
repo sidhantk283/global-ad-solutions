@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Alert, Field } from "@/components/ui/misc";
 import { formatINR, formatNumber } from "@/lib/format";
 import { parseLatLngFromMapsUrl } from "@/lib/geo";
+import { PERMISSION_LABELS } from "@/lib/permissions";
 import { HOARDING_STATUS_META } from "@/lib/status";
-import { HOARDING_STATUSES, type Hoarding, type HoardingStatus } from "@/lib/types";
+import { DISTRICTS, HOARDING_STATUSES, PERMISSION_STATUSES, type Hoarding, type HoardingStatus, type PermissionStatus } from "@/lib/types";
 import { saveHoarding } from "./actions";
 
 const LocationPicker = dynamic(() => import("@/components/map/location-picker"), {
@@ -34,11 +35,18 @@ type FormState = {
   width_ft: string;
   height_ft: string;
   illumination: string;
+  lighting_timings: string;
   facing: string;
   monthly_price: string;
   gst_percent: string;
   discount_percent: string;
   campaign_price: string;
+  other_charges: string;
+  other_charges_note: string;
+  additional_notes: string;
+  permission_status: PermissionStatus;
+  permission_number: string;
+  permission_expiry: string;
   status: HoardingStatus;
   is_featured: boolean;
   is_published: boolean;
@@ -64,11 +72,18 @@ function initialState(h?: Hoarding): FormState {
     width_ft: str(h?.width_ft),
     height_ft: str(h?.height_ft),
     illumination: h?.illumination ?? "Non-lit",
+    lighting_timings: str(h?.lighting_timings),
     facing: str(h?.facing),
     monthly_price: str(h?.monthly_price),
     gst_percent: str(h?.gst_percent),
     discount_percent: str(h?.discount_percent),
     campaign_price: str(h?.campaign_price),
+    other_charges: str(h?.other_charges),
+    other_charges_note: str(h?.other_charges_note),
+    additional_notes: str(h?.additional_notes),
+    permission_status: h?.permission_status ?? "not_recorded",
+    permission_number: str(h?.permission_number),
+    permission_expiry: str(h?.permission_expiry),
     status: h?.status ?? "available",
     is_featured: h?.is_featured ?? false,
     is_published: h?.is_published ?? true,
@@ -77,12 +92,10 @@ function initialState(h?: Hoarding): FormState {
 
 export function HoardingForm({
   hoarding,
-  districts,
   roads,
   defaultGst,
 }: {
   hoarding?: Hoarding;
-  districts: string[];
   roads: string[];
   defaultGst: number;
 }) {
@@ -128,8 +141,12 @@ export function HoardingForm({
 
       <section className="card grid gap-5 p-6 sm:grid-cols-2">
         <h2 className="font-display text-lg font-semibold sm:col-span-2">Basics</h2>
-        <Field label="Hoarding ID" htmlFor="code" hint={hoarding ? undefined : "Leave blank to auto-generate (GAS-001…)"}>
-          <input id="code" className="input uppercase" placeholder="GAS-001" {...text("code")} />
+        <Field
+          label="Hoarding ID"
+          htmlFor="code"
+          hint={hoarding ? "Old links keep working if you change it" : "Leave blank to auto-generate (GAS-NG-001 / GAS-SG-001 by district)"}
+        >
+          <input id="code" className="input uppercase" placeholder="GAS-NG-001" {...text("code")} />
         </Field>
         <Field label="Name *" htmlFor="name">
           <input id="name" className="input" required placeholder="Panjim Patto Bridge Gantry" {...text("name")} />
@@ -157,11 +174,13 @@ export function HoardingForm({
       <section className="card grid gap-5 p-6 sm:grid-cols-2 lg:grid-cols-4">
         <h2 className="font-display text-lg font-semibold sm:col-span-2 lg:col-span-4">Location</h2>
         <Field label="City" htmlFor="city"><input id="city" className="input" {...text("city")} /></Field>
-        <Field label="District" htmlFor="district">
-          <input id="district" list="districts" className="input" placeholder="North Goa" {...text("district")} />
-          <datalist id="districts">{districts.map((d) => <option key={d} value={d} />)}</datalist>
+        <Field label="District *" htmlFor="district">
+          <select id="district" className="input" required {...text("district")}>
+            <option value="">Select…</option>
+            {DISTRICTS.map((d) => <option key={d}>{d}</option>)}
+          </select>
         </Field>
-        <Field label="Area / locality" htmlFor="area"><input id="area" className="input" placeholder="Panjim" {...text("area")} /></Field>
+        <Field label="Village / area" htmlFor="area"><input id="area" className="input" placeholder="Dhargalim" {...text("area")} /></Field>
         <Field label="Road / highway" htmlFor="road">
           <input id="road" list="roads" className="input" placeholder="NH-66" {...text("road")} />
           <datalist id="roads">{roads.map((r) => <option key={r} value={r} />)}</datalist>
@@ -203,7 +222,10 @@ export function HoardingForm({
             {["Non-lit", "Front-lit", "Back-lit", "Digital LED"].map((o) => <option key={o}>{o}</option>)}
           </select>
         </Field>
-        <Field label="Facing / traffic direction" htmlFor="facing" className="sm:col-span-2">
+        <Field label="Lighting timings" htmlFor="lighting_timings" hint="Leave blank if not lit">
+          <input id="lighting_timings" className="input" placeholder="6:30 pm – 11:00 pm" {...text("lighting_timings")} />
+        </Field>
+        <Field label="Facing / traffic direction" htmlFor="facing" className="sm:col-span-2 lg:col-span-3">
           <input id="facing" className="input" placeholder="Facing traffic towards Panjim" {...text("facing")} />
         </Field>
       </section>
@@ -214,13 +236,47 @@ export function HoardingForm({
         <Field label="GST %" htmlFor="gst_percent" hint={`Blank = default (${defaultGst}%)`}><input id="gst_percent" type="number" min="0" max="100" step="0.01" className="input" {...text("gst_percent")} /></Field>
         <Field label="Discount %" htmlFor="discount_percent" hint="Blank = global discount"><input id="discount_percent" type="number" min="0" max="100" step="0.01" className="input" {...text("discount_percent")} /></Field>
         <Field label="Special campaign price (₹)" htmlFor="campaign_price" hint="Overrides price & discounts. Blank or 0 = none"><input id="campaign_price" type="number" min="0" step="100" className="input" {...text("campaign_price")} /></Field>
+        <Field label="Other charges (₹, one-time)" htmlFor="other_charges" hint="e.g. printing & mounting. Blank = none">
+          <input id="other_charges" type="number" min="0" step="100" className="input" {...text("other_charges")} />
+        </Field>
+        <Field label="What the other charges cover" htmlFor="other_charges_note" className="sm:col-span-1 lg:col-span-3">
+          <input id="other_charges_note" className="input" placeholder="Flex printing and mounting" {...text("other_charges_note")} />
+        </Field>
         {form.monthly_price ? (
           <p className="text-sm text-navy-500 sm:col-span-2 lg:col-span-4">
             List price {formatINR(Number(form.monthly_price))}/month
             {Number(form.campaign_price) > 0 ? ` · campaign price ${formatINR(Number(form.campaign_price))}` : ""}
             {form.discount_percent && !(Number(form.campaign_price) > 0) ? ` · ${form.discount_percent}% off` : ""}
+            {Number(form.other_charges) > 0 ? ` · plus ${formatINR(Number(form.other_charges))} other charges` : ""}
           </p>
         ) : null}
+      </section>
+
+      <section className="card grid gap-5 p-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="sm:col-span-2 lg:col-span-4">
+          <h2 className="font-display text-lg font-semibold">Permission</h2>
+          <p className="mt-1 text-sm text-navy-500">
+            Only an administrator can mark a permission as verified, from the hoarding page. Changing the status, number or expiry
+            removes an existing verification.
+          </p>
+        </div>
+        <Field label="Permission status" htmlFor="permission_status">
+          <select id="permission_status" className="input" {...text("permission_status")}>
+            {PERMISSION_STATUSES.map((s) => <option key={s} value={s}>{PERMISSION_LABELS[s]}</option>)}
+          </select>
+        </Field>
+        <Field label="Permission / licence number" htmlFor="permission_number" className="lg:col-span-2">
+          <input id="permission_number" className="input" placeholder="Municipal / panchayat permission no." {...text("permission_number")} />
+        </Field>
+        <Field label="Valid until" htmlFor="permission_expiry">
+          <input id="permission_expiry" type="date" className="input" {...text("permission_expiry")} />
+        </Field>
+      </section>
+
+      <section className="card p-6">
+        <Field label="Additional notes (shown on the website)" htmlFor="additional_notes">
+          <textarea id="additional_notes" rows={3} className="input" placeholder="Minimum booking 3 months; artwork to be supplied by the client…" {...text("additional_notes")} />
+        </Field>
       </section>
 
       <div className="sticky bottom-4 flex justify-end">

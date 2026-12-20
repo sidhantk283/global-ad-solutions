@@ -11,8 +11,8 @@ const EXPORTERS: Record<string, Exporter> = {
   async hoardings(supabase) {
     const { data } = await supabase.from("hoardings").select("*").order("code");
     return {
-      headers: ["ID", "Name", "City", "District", "Area", "Road", "Address", "Latitude", "Longitude", "Width ft", "Height ft", "Area sq.ft", "Illumination", "Monthly price", "GST %", "Discount %", "Campaign price", "Status", "Published", "Featured", "Google Maps"],
-      rows: (data ?? []).map((h) => [h.code, h.name, h.city, h.district, h.area, h.road, h.address, h.lat, h.lng, h.width_ft, h.height_ft, h.area_sqft, h.illumination, h.monthly_price, h.gst_percent, h.discount_percent, h.campaign_price, h.status, h.is_published, h.is_featured, h.maps_url]),
+      headers: ["ID", "Previous IDs", "Name", "City", "District", "Village / area", "Road", "Address", "Latitude", "Longitude", "Width ft", "Height ft", "Area sq.ft", "Illumination", "Lighting timings", "Traffic direction", "Monthly price", "GST %", "Discount %", "Campaign price", "Other charges", "Other charges note", "Status", "Permission", "Permission no.", "Permission expiry", "Permission verified", "Published", "Featured", "Archived", "Google Maps", "Additional notes"],
+      rows: (data ?? []).map((h) => [h.code, (h.previous_codes ?? []).join("; "), h.name, h.city, h.district, h.area, h.road, h.address, h.lat, h.lng, h.width_ft, h.height_ft, h.area_sqft, h.illumination, h.lighting_timings, h.facing, h.monthly_price, h.gst_percent, h.discount_percent, h.campaign_price, h.other_charges, h.other_charges_note, h.status, h.permission_status, h.permission_number, h.permission_expiry, h.permission_verified_at ? "yes" : "no", h.is_published, h.is_featured, h.archived_at ? "yes" : "no", h.maps_url, h.additional_notes]),
     };
   },
   async clients(supabase) {

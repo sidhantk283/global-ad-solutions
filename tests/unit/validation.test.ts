@@ -4,6 +4,7 @@ import { enquirySchema, fieldErrors, firstInvalidField, hoardingSchema } from "@
 
 const hoarding = {
   name: "Mopa",
+  district: "North Goa",
   width_ft: "40",
   height_ft: "40",
   monthly_price: "150000",
@@ -31,6 +32,36 @@ describe("hoardingSchema", () => {
 
   it("rejects discounts above 100%", () => {
     assert.equal(hoardingSchema.safeParse({ ...hoarding, discount_percent: "120" }).success, false);
+  });
+
+  it("requires North Goa or South Goa as the district", () => {
+    const res = hoardingSchema.safeParse({ ...hoarding, district: "Panjim" });
+    assert.equal(res.success, false);
+    assert.equal(res.error?.issues[0].message, "Select North Goa or South Goa");
+    assert.equal(hoardingSchema.safeParse({ ...hoarding, district: "" }).success, false);
+  });
+
+  it("defaults the new Stage 2 fields and blanks optional ones", () => {
+    const parsed = hoardingSchema.parse({ ...hoarding, other_charges: "0", permission_expiry: "" });
+    assert.equal(parsed.permission_status, "not_recorded");
+    assert.equal(parsed.permission_expiry, null);
+    assert.equal(parsed.other_charges, null);
+    assert.equal(parsed.lighting_timings, "");
+    const minimal = hoardingSchema.parse(hoarding);
+    assert.equal(minimal.permission_expiry, null);
+    assert.equal(minimal.other_charges, null);
+  });
+
+  it("rejects unknown statuses, including the retired temporarily_unavailable", () => {
+    assert.equal(hoardingSchema.safeParse({ ...hoarding, status: "temporarily_unavailable" }).success, false);
+    assert.equal(hoardingSchema.safeParse({ ...hoarding, status: "reserved" }).success, true);
+    assert.equal(hoardingSchema.safeParse({ ...hoarding, status: "inactive" }).success, true);
+  });
+
+  it("does not accept verification fields from the form", () => {
+    const parsed = hoardingSchema.parse({ ...hoarding, permission_verified_at: "2026-01-01", archived_at: "2026-01-01" }) as Record<string, unknown>;
+    assert.equal("permission_verified_at" in parsed, false);
+    assert.equal("archived_at" in parsed, false);
   });
 });
 

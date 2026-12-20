@@ -11,6 +11,7 @@ export default async function AdminMapPage() {
   const { data } = await supabase
     .from("hoardings")
     .select("id, code, name, district, road, lat, lng, status, monthly_price")
+    .is("archived_at", null)
     .order("code");
 
   const rows: AdminMapRow[] = (data ?? []).map((r) => ({

@@ -15,7 +15,7 @@ function hoarding(i: number, name: string, area: string, lat: number, lng: numbe
   const id = `00000000-0000-0000-0000-00000000000${i}`;
   return {
     id,
-    code: `GAS-00${i}`,
+    code: `GAS-${i < 3 ? "NG" : "SG"}-00${i}`,
     name,
     description: "",
     city: "Goa",
@@ -32,17 +32,31 @@ function hoarding(i: number, name: string, area: string, lat: number, lng: numbe
     height_ft: 20,
     area_sqft: 800,
     illumination: "Front-lit",
-    facing: "",
+    lighting_timings: i === 1 ? "6:30 pm – 11:00 pm" : "",
+    facing: i === 1 ? "Traffic towards Panjim" : "",
     monthly_price: price,
     gst_percent: null,
     discount_percent: null,
     campaign_price: null,
+    other_charges: i === 1 ? 12000 : null,
+    other_charges_note: i === 1 ? "flex printing and mounting" : "",
+    additional_notes: "",
+    permission_status: "approved",
+    permission_number: `CCP/2026/${i}`,
+    permission_expiry: "2027-12-31",
+    permission_verified_at: null,
+    permission_verified_by: null,
     status: "available",
     is_featured: false,
     is_published: true,
+    archived_at: null,
+    previous_codes: [],
     created_at: "",
     updated_at: "",
-    hoarding_photos: [{ id: `p${i}`, hoarding_id: id, storage_path: "", url: `https://picsum.photos/seed/gas${i}/1200/800.jpg`, caption: "", sort_order: 0 }],
+    hoarding_photos: [
+      { id: `p${i}`, hoarding_id: id, storage_path: "", url: `https://picsum.photos/seed/gas${i}/1200/800.jpg`, caption: "", sort_order: 0, kind: "day" },
+      { id: `n${i}`, hoarding_id: id, storage_path: "", url: `https://picsum.photos/seed/gasnight${i}/1200/400.jpg`, caption: "", sort_order: 1, kind: "night" },
+    ],
   };
 }
 

@@ -52,7 +52,7 @@ Useful scripts:
    applied with the same command. This creates:
    - Tables: `profiles`, `app_settings`, `hoardings`, `hoarding_photos`, `clients`, `enquiries`,
      `enquiry_hoardings`, `bookings`, `booking_hoardings`, `pitch_proposals`, `proposal_items`.
-   - Auto codes: `GAS-001` (hoardings), `ENQ-2026-00001`, `BKG-…`, `PRP-…`.
+   - Auto codes: `GAS-NG-001` / `GAS-SG-001` (hoardings, by district), `ENQ-2026-00001`, `BKG-…`, `PRP-…`.
    - A database-level **double-booking guard** (exclusion constraint) — two active bookings can never
      overlap on the same hoarding.
    - RPCs: `submit_enquiry` (public form), `create_booking`, `hoarding_booked_windows`,
@@ -76,7 +76,7 @@ Useful scripts:
 
 | Role | Can do |
 | --- | --- |
-| `admin` | Everything, including settings, team roles and deleting hoardings/clients |
+| `admin` | Everything, including settings, team roles, archiving hoardings/clients and verifying permissions |
 | `sales` | Create/edit hoardings, clients, enquiries, bookings and proposals |
 | `viewer` | Read-only access to the admin |
 | *(none)* | Signed in but no access — the default for new accounts |
@@ -118,19 +118,30 @@ Supabase project is in another region.
 
 **Admin → Hoardings → Add hoarding**
 
-- **Basics:** name, area/district (e.g. *Panjim, North Goa*), road, landmark, description.
-- **Size:** width × height in feet — area (sq.ft) is calculated automatically.
+- **ID:** leave blank to get the next `GAS-NG-…` (North Goa) or `GAS-SG-…` (South Goa) number. If you change an
+  ID later, links using the old one redirect to the new one.
+- **Basics:** name, district (North Goa / South Goa), village/area, road, landmark, description.
+- **Size & lighting:** width × height in feet (area is calculated), illumination type, lighting timings and
+  traffic direction.
 - **Location:** click the map to drop the pin, drag to adjust, or paste a Google Maps link to read the
   coordinates. Hoardings without coordinates still appear in the catalogue, just not on maps.
 - **Pricing:** monthly price; optional per-hoarding discount % (overrides the global default) or a fixed
-  *campaign price* (overrides both); optional GST override.
-- **Status:** Available / Booked / Temporarily unavailable / Under maintenance. Booked is managed
-  automatically by bookings; the other manual statuses are preserved.
-- **Published:** untick to hide a hoarding from the public site without deleting it.
-- **Photos:** after saving, upload JPEG/PNG photos (resized in the browser before upload), reorder them
-  and pick the cover photo — the cover is used on cards and proposals.
+  *campaign price* (overrides both); optional GST override; optional one-time *other charges* (e.g. printing
+  and mounting) with a description.
+- **Status:** Available / Reserved / Booked / Maintenance / Inactive. Booked is set automatically by bookings
+  (a Reserved site becomes Booked when its booking starts); Maintenance and Inactive are kept until you change
+  them. Inactive sites are hidden from the public site.
+- **Permission:** status (not recorded / applied / approved / not required), number and expiry. The website
+  shows "Verified" only after an **admin** presses *Mark verified* on the hoarding page; editing the
+  permission details removes the verification. The dashboard lists permissions expiring within 60 days.
+- **Published:** untick to hide a hoarding from the public site.
+- **Photos:** after saving, upload JPEG/PNG photos (resized in the browser before upload), reorder them,
+  pick the cover photo and mark lit-up evening shots as *night views* (moon button). Media plans use a night
+  view as the second photo when there is one.
 
-Hoardings with booking history can't be deleted — unpublish them instead so the records stay intact.
+Hoardings are never deleted. An admin can **Archive** one from its page (not while it has current or
+upcoming bookings): it disappears from the website, staff lists, proposals and new bookings, but its photos
+and history are kept. Find it again with the *Archived* filter on **Admin → Hoardings** and press *Restore*.
 **Admin → Map** shows every hoarding colour-coded by status, with quick status changes.
 
 ## 6. Clients, enquiries and bookings

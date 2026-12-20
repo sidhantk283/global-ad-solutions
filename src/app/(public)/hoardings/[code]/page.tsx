@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, MapPin, MessageCircle } from "lucide-react";
+import { notFound, permanentRedirect } from "next/navigation";
+import { ArrowLeft, ExternalLink, MapPin, MessageCircle, ShieldCheck } from "lucide-react";
 import { AddToEnquiryButton } from "@/components/public/cart-button";
 import { HoardingCard } from "@/components/public/hoarding-card";
 import { PhotoGallery } from "@/components/public/photo-gallery";
@@ -12,8 +12,9 @@ import { buttonClass } from "@/components/ui/button";
 import { DetailRow } from "@/components/ui/misc";
 import { distanceKm, getBookedWindows, getHoardingByCode, listHoardings } from "@/lib/data/hoardings";
 import { getSettings } from "@/lib/data/settings";
-import { formatDateRange, formatINR, formatNumber, formatSize } from "@/lib/format";
+import { formatDate, formatDateRange, formatINR, formatNumber, formatSize, todayISO } from "@/lib/format";
 import { googleMapsUrl, locationLabel, primaryPhoto, toCartItem } from "@/lib/hoarding-view";
+import { isPermissionVerified, permissionState } from "@/lib/permissions";
 import { effectiveMonthlyRate, gstPercent, hasDiscount } from "@/lib/pricing";
 import { buildEnquiryMessage, whatsappLink } from "@/lib/whatsapp";
 
@@ -33,7 +34,11 @@ export async function generateMetadata({ params }: PageProps<"/hoardings/[code]"
 export default async function HoardingDetailPage({ params }: PageProps<"/hoardings/[code]">) {
   const { code } = await params;
   const hoarding = await getHoardingByCode(code);
-  if (!hoarding || !hoarding.is_published) notFound();
+  if (!hoarding || !hoarding.is_published || hoarding.archived_at || hoarding.status === "inactive") notFound();
+  if (hoarding.code !== code) permanentRedirect(`/hoardings/${hoarding.code}`);
+  const today = todayISO();
+  const permState = permissionState(hoarding, today);
+  const verified = isPermissionVerified(hoarding, today);
 
   const [settings, windows, all] = await Promise.all([getSettings(), getBookedWindows(hoarding.id), listHoardings()]);
   const rate = effectiveMonthlyRate(hoarding, settings);
@@ -76,6 +81,12 @@ export default async function HoardingDetailPage({ params }: PageProps<"/hoardin
                 <p className="mt-2 text-sm whitespace-pre-line text-navy-700">{hoarding.visibility_notes || "—"}</p>
               </div>
             </div>
+            {hoarding.additional_notes ? (
+              <div className="card mt-6 p-5">
+                <p className="eyebrow">Additional notes</p>
+                <p className="mt-2 text-sm whitespace-pre-line text-navy-700">{hoarding.additional_notes}</p>
+              </div>
+            ) : null}
           </section>
 
           {hoarding.lat != null && hoarding.lng != null ? (
@@ -116,7 +127,12 @@ export default async function HoardingDetailPage({ params }: PageProps<"/hoardin
                   <span className="ml-2 text-sm font-normal text-navy-400 line-through">{formatINR(hoarding.monthly_price)}</span>
                 ) : null}
               </p>
-              <p className="mt-1 text-xs text-navy-500">+ {formatNumber(gst)}% GST · printing & mounting extra</p>
+              <p className="mt-1 text-xs text-navy-500">
+                + {formatNumber(gst)}% GST ·{" "}
+                {hoarding.other_charges
+                  ? `${formatINR(hoarding.other_charges)} one-time ${hoarding.other_charges_note || "other charges"}`
+                  : "printing & mounting extra"}
+              </p>
             </div>
 
             <dl className="mt-6">
@@ -124,8 +140,26 @@ export default async function HoardingDetailPage({ params }: PageProps<"/hoardin
               <DetailRow label="Road / highway">{hoarding.road || "—"}</DetailRow>
               <DetailRow label="Dimensions (W × H)">{formatSize(hoarding.width_ft, hoarding.height_ft)}</DetailRow>
               <DetailRow label="Advertising area">{formatNumber(hoarding.area_sqft)} sq.ft</DetailRow>
-              <DetailRow label="Illumination">{hoarding.illumination || "—"}</DetailRow>
-              {hoarding.facing ? <DetailRow label="Facing">{hoarding.facing}</DetailRow> : null}
+              <DetailRow label="Lighting">
+                {hoarding.illumination || "—"}
+                {hoarding.lighting_timings ? <span className="block text-xs text-navy-500">{hoarding.lighting_timings}</span> : null}
+              </DetailRow>
+              {hoarding.facing ? <DetailRow label="Traffic direction">{hoarding.facing}</DetailRow> : null}
+              {hoarding.lat != null && hoarding.lng != null ? (
+                <DetailRow label="GPS">{hoarding.lat.toFixed(5)}, {hoarding.lng.toFixed(5)}</DetailRow>
+              ) : null}
+              {verified ? (
+                <DetailRow label="Permission">
+                  <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                    <ShieldCheck className="size-4" /> Verified
+                  </span>
+                  {hoarding.permission_expiry ? <span className="block text-xs text-navy-500">valid until {formatDate(hoarding.permission_expiry)}</span> : null}
+                </DetailRow>
+              ) : permState === "valid" || permState === "expiring" ? (
+                <DetailRow label="Permission">Approved</DetailRow>
+              ) : permState === "not_required" ? (
+                <DetailRow label="Permission">Not required</DetailRow>
+              ) : null}
             </dl>
 
             {windows.length ? (

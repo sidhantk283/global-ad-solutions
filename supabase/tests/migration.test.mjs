@@ -4,9 +4,10 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const target = process.argv[2] ?? "supabase/migrations";
-const migration = statSync(target).isDirectory()
-  ? readdirSync(target).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(join(target, f), "utf8")).join("\n;\n")
-  : readFileSync(target, "utf8");
+// Applied one file at a time, like `npm run db:migrate` (new enum values must be committed before use).
+const migrations = statSync(target).isDirectory()
+  ? readdirSync(target).filter((f) => f.endsWith(".sql")).sort().map((f) => ({ name: f, sql: readFileSync(join(target, f), "utf8") }))
+  : [{ name: target, sql: readFileSync(target, "utf8") }];
 const db = new PGlite({ extensions: { btree_gist } });
 
 // Minimal Supabase stubs
@@ -22,7 +23,17 @@ await db.exec(`
   grant execute on function auth.uid() to anon, authenticated;
 `);
 
-await db.exec(migration);
+for (const m of migrations) {
+  if (m.name.startsWith("0005")) {
+    // Pre-Stage-2 data: old-style IDs and the retired "temporarily unavailable" status.
+    await db.exec(`
+      insert into public.hoardings (code, name, district, width_ft, height_ft, monthly_price, status) values
+        ('GAS07', 'Legacy North', 'north goa', 40, 40, 150000, 'available'),
+        ('GAS-003', 'Legacy South', 'South Goa', 20, 10, 40000, 'temporarily_unavailable');
+    `);
+  }
+  await db.exec(m.sql);
+}
 await db.exec(`
   grant select, insert, update, delete on all tables in schema public to anon, authenticated;
   grant usage, select on all sequences in schema public to anon, authenticated;
@@ -54,14 +65,14 @@ await db.exec(`update public.profiles set role = 'admin' where id = '${ADMIN}'`)
 const h1 = await as("authenticated", ADMIN, `insert into public.hoardings (name, district, width_ft, height_ft, monthly_price, lat, lng) values ('Patto Bridge', 'North Goa', 40, 20, 50000, 15.49, 73.83) returning id, code, area_sqft`);
 const h2 = await as("authenticated", ADMIN, `insert into public.hoardings (code, name, width_ft, height_ft, monthly_price, discount_percent, is_published) values ('custom-9', 'Hidden Site', 20, 10, 30000, 10, false) returning id, code`);
 console.log("  codes:", h1.rows[0].code, h2.rows[0].code, "area:", h1.rows[0].area_sqft);
-if (h1.rows[0].code !== "GAS-001" || h2.rows[0].code !== "CUSTOM-9") throw new Error("code trigger");
-ok("auto + custom hoarding codes");
+if (h1.rows[0].code !== "GAS-NG-008" || h2.rows[0].code !== "CUSTOM-9") throw new Error(`code trigger: ${h1.rows[0].code}`);
+ok("auto (continues after legacy GAS07) + custom hoarding codes");
 
 await expectFail("user without role cannot insert hoarding", () =>
   as("authenticated", NOBODY, `insert into public.hoardings (name, width_ft, height_ft, monthly_price) values ('x', 1, 1, 1)`), /row-level security/);
 
 const anonH = await as("anon", null, `select code from public.hoardings`);
-if (anonH.rows.length !== 1) throw new Error("anon should only see published");
+if (anonH.rows.some((r) => r.code === "CUSTOM-9") || !anonH.rows.some((r) => r.code === "GAS-NG-008")) throw new Error("anon should only see published");
 ok("anon sees only published hoardings");
 const anonClients = await as("anon", null, `select * from public.clients`);
 if (anonClients.rows.length !== 0) throw new Error("anon read clients");
@@ -131,7 +142,8 @@ await expectFail("settings update by non-admin blocked", async () => {
   if (!r.rows.length) throw new Error("no rows updated (RLS)");
 });
 const del = await as("authenticated", ADMIN, `delete from public.hoardings where id = $1 returning id`, [h1.rows[0].id]).catch((e) => e);
-ok(`deleting hoarding with bookings is blocked: ${del instanceof Error ? del.message.slice(0, 60) : "NOT BLOCKED"}`);
+if (!(del instanceof Error) && del.rows.length) throw new Error("hoarding was deleted");
+ok("hoardings cannot be deleted, even by an admin (archive instead)");
 
 // 0003 GoanAds brand: settings renamed, re-running keeps admin edits, districts normalised
 const BRAND_SQL = join(target, "0003_goanads_brand.sql");
@@ -148,5 +160,66 @@ if (statSync(target).isDirectory()) {
   if (d.rows.map((r) => r.district).join("|") !== "North Goa|South Goa|Bardez") throw new Error(`districts: ${JSON.stringify(d.rows)}`);
   ok("0003 is re-runnable, keeps admin edits and normalises districts");
 }
+
+// 0005 Stage 2: renamed IDs, district counters, permissions, archiving, statuses
+const legacy = await db.query(`select code, previous_codes, status from public.hoardings where name like 'Legacy %' order by name`);
+const [north, south] = legacy.rows;
+if (north.code !== "GAS-NG-007" || north.previous_codes.join() !== "GAS07") throw new Error(`north rename: ${JSON.stringify(north)}`);
+if (south.code !== "GAS-SG-003" || south.previous_codes.join() !== "GAS-003") throw new Error(`south rename: ${JSON.stringify(south)}`);
+if (south.status !== "inactive") throw new Error("temporarily_unavailable should become inactive");
+ok("legacy IDs renamed (GAS07 → GAS-NG-007, GAS-003 → GAS-SG-003) with old codes kept; retired status → inactive");
+
+const sg = await as("authenticated", ADMIN, `insert into public.hoardings (name, district, width_ft, height_ft, monthly_price) values ('Margao', 'South Goa', 10, 10, 1) returning id, code`);
+if (sg.rows[0].code !== "GAS-SG-004") throw new Error(`south counter: ${sg.rows[0].code}`);
+ok("South Goa counter continues from the highest existing number (GAS-SG-004)");
+
+await as("authenticated", ADMIN, `update public.hoardings set code = 'gas-sg-104' where id = $1`, [sg.rows[0].id]);
+const renamed = await db.query(`select code, previous_codes from public.hoardings where id = $1`, [sg.rows[0].id]);
+if (renamed.rows[0].code !== "GAS-SG-104" || renamed.rows[0].previous_codes.join() !== "GAS-SG-004") throw new Error(`code history: ${JSON.stringify(renamed.rows[0])}`);
+ok("editing an ID upper-cases it and remembers the old one for redirects");
+
+await expectFail("staff cannot call next_inventory_code directly", () => as("authenticated", ADMIN, `select public.next_inventory_code('GAS-NG-')`), /permission denied/);
+const counters = await as("authenticated", ADMIN, `select * from public.inventory_code_counters`);
+if (counters.rows.length) throw new Error("counters readable via API");
+ok("ID counters are not readable through the API");
+
+const SALES = "33333333-3333-3333-3333-333333333333";
+await db.exec(`insert into auth.users (id, email) values ('${SALES}', 'sales@x.com'); update public.profiles set role = 'sales' where id = '${SALES}'`);
+const hid = h1.rows[0].id;
+await expectFail("admin cannot verify without an approved permission number", () =>
+  as("authenticated", ADMIN, `update public.hoardings set permission_verified_at = now() where id = $1`, [hid]), /approved permission/);
+await as("authenticated", SALES, `update public.hoardings set permission_status = 'approved', permission_number = 'CCP/2026/77', permission_expiry = '2027-03-31' where id = $1`, [hid]);
+await expectFail("sales cannot verify a permission", () =>
+  as("authenticated", SALES, `update public.hoardings set permission_verified_at = now() where id = $1`, [hid]), /only administrators/);
+await as("authenticated", ADMIN, `update public.hoardings set permission_verified_at = now() where id = $1`, [hid]);
+let perm = await db.query(`select permission_verified_at, permission_verified_by from public.hoardings where id = $1`, [hid]);
+if (!perm.rows[0].permission_verified_at || perm.rows[0].permission_verified_by !== ADMIN) throw new Error("admin verification not recorded");
+await as("authenticated", SALES, `update public.hoardings set monthly_price = 51000, permission_verified_by = $2 where id = $1`, [hid, SALES]);
+perm = await db.query(`select permission_verified_at, permission_verified_by from public.hoardings where id = $1`, [hid]);
+if (!perm.rows[0].permission_verified_at || perm.rows[0].permission_verified_by !== ADMIN) throw new Error("unrelated edit changed verification");
+await as("authenticated", SALES, `update public.hoardings set permission_number = 'CCP/2026/78' where id = $1`, [hid]);
+perm = await db.query(`select permission_verified_at from public.hoardings where id = $1`, [hid]);
+if (perm.rows[0].permission_verified_at) throw new Error("changing the permission number should clear verification");
+const fresh = await as("authenticated", ADMIN, `insert into public.hoardings (name, district, width_ft, height_ft, monthly_price, permission_status, permission_number, permission_verified_at) values ('x', 'North Goa', 1, 1, 1, 'approved', 'P1', now()) returning permission_verified_at`);
+if (fresh.rows[0].permission_verified_at) throw new Error("insert must not start verified");
+ok("permission verification: admin only, needs an approved number, lapses when details change, can't be forged");
+
+await as("authenticated", ADMIN, `insert into public.hoarding_photos (hoarding_id, storage_path, url, kind) values ($1, 'p', 'u', 'night')`, [sg.rows[0].id]);
+await expectFail("photo kind must be day or night", () =>
+  as("authenticated", ADMIN, `insert into public.hoarding_photos (hoarding_id, storage_path, url, kind) values ($1, 'p', 'u', 'dusk')`, [sg.rows[0].id]), /check constraint/);
+await as("authenticated", ADMIN, `update public.hoardings set archived_at = now() where id = $1`, [sg.rows[0].id]);
+const anonArchived = await as("anon", null, `select id from public.hoardings where id = $1`, [sg.rows[0].id]);
+const anonPhotos = await as("anon", null, `select id from public.hoarding_photos where hoarding_id = $1`, [sg.rows[0].id]);
+const staffArchived = await as("authenticated", SALES, `select id from public.hoardings where id = $1`, [sg.rows[0].id]);
+if (anonArchived.rows.length || anonPhotos.rows.length || staffArchived.rows.length !== 1) throw new Error("archived visibility");
+await expectFail("archived hoarding cannot be enquired", () =>
+  as("anon", null, `select public.submit_enquiry('A', 'B', '1234567', 'a@b.c', null, null, null, '', array[$1::uuid])`, [sg.rows[0].id]), /no valid hoardings/);
+ok("archived hoardings and their photos are hidden from the public and excluded from enquiries; staff still see them");
+
+const res = await as("authenticated", ADMIN, `insert into public.hoardings (name, district, width_ft, height_ft, monthly_price, status) values ('Reserved', 'North Goa', 1, 1, 1, 'reserved') returning id`);
+await as("authenticated", ADMIN, `select public.create_booking($1, null, null, '', $2::jsonb)`, [cid, JSON.stringify([{ hoarding_id: res.rows[0].id, start_date: today, end_date: plus(5), monthly_rate: 1 }])]);
+const resStatus = await db.query(`select status from public.hoardings where id = $1`, [res.rows[0].id]);
+if (resStatus.rows[0].status !== "booked") throw new Error(`reserved + booking today should be booked, got ${resStatus.rows[0].status}`);
+ok("a booking starting today turns a Reserved hoarding into Booked");
 
 console.log(process.exitCode ? "\nSOME CHECKS FAILED" : "\nALL CHECKS PASSED");

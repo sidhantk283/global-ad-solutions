@@ -2,7 +2,7 @@ import "server-only";
 import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { BRAND } from "@/lib/brand";
 import { formatDate, formatDateRange, formatINRPlain, formatNumber } from "@/lib/format";
-import { locationLabel } from "@/lib/hoarding-view";
+import { lightingLabel, locationLabel, siteNotes } from "@/lib/hoarding-view";
 import type { ImageAsset } from "./assets";
 import type { PreparedProposal } from "./prepare";
 import type { StaticMap } from "./static-map";
@@ -221,14 +221,12 @@ export function ProposalPdf({ p }: { p: PreparedProposal }) {
                 <Detail label="Area" value={`${formatNumber(x.hoarding.area_sqft)} sq.ft`} />
                 <Detail label="Area / district" value={locationLabel(x.hoarding)} />
                 <Detail label="Road" value={x.hoarding.road} />
-                <Detail label="Illumination" value={x.hoarding.illumination} />
+                <Detail label="Lighting" value={lightingLabel(x.hoarding)} />
                 <Detail label={`Campaign (${totals.days} days)`} value={formatINRPlain(x.amount)} />
               </View>
               <MapView map={x.map} width={272} />
-              {x.hoarding.visibility_notes || x.hoarding.landmarks ? (
-                <Text style={{ fontSize: 8.5, marginTop: 8, lineHeight: 1.35, color: NAVY_SOFT }}>
-                  {[x.hoarding.visibility_notes, x.hoarding.landmarks && `Landmarks: ${x.hoarding.landmarks}`].filter(Boolean).join("\n")}
-                </Text>
+              {siteNotes(x.hoarding).length ? (
+                <Text style={{ fontSize: 8.5, marginTop: 8, lineHeight: 1.35, color: NAVY_SOFT }}>{siteNotes(x.hoarding).join("\n")}</Text>
               ) : null}
               {x.note ? <Text style={{ fontSize: 9, marginTop: 6, fontFamily: "Helvetica-Oblique" }}>{x.note}</Text> : null}
             </View>

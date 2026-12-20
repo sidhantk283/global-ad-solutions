@@ -79,6 +79,13 @@ Client side: call inside `useTransition`, show `result.error` with `<Alert tone=
 `<ActionButton action={fn.bind(null, id)} confirmText="…">` for one-click actions.
 Inventory changes must call `revalidateInventory(code)` (hoardings/actions.ts) so public pages refresh.
 
+Inventory visibility: `listHoardings()` (public) returns published, non-archived, non-inactive sites;
+`{ includeUnpublished: true }` (staff) adds unpublished/inactive ones; archived sites only with
+`filters.archived`. Any new query against `hoardings` must add `.is("archived_at", null)` unless it is
+deliberately showing history. `getHoardingByCode` also matches `previous_codes` — pages redirect when
+`hoarding.code` differs from the URL. Permission trust badges go through `isPermissionVerified()` in
+`lib/permissions.ts`; never show "verified" from `permission_status` alone.
+
 ## UI conventions
 
 - Brand: black (`navy-50…950`, a neutral scale) + logo red (`gold-50…900`, `#fc040c` at 500) tokens in
@@ -98,7 +105,7 @@ Inventory changes must call `revalidateInventory(code)` (hoardings/actions.ts) s
 ## Verify before finishing
 
 ```bash
-npm run typecheck && npm run lint && npm run build
+npm run typecheck && npm run lint && npm test && npm run build
 npm run test:db          # if SQL changed
 npm run sample:proposal  # if proposal templates changed
 ```

@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ExternalLink, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ExternalLink, ShieldCheck, ShieldOff } from "lucide-react";
 import { ActionButton } from "@/components/admin/action-button";
-import { BookingStatusBadge } from "@/components/ui/badges";
+import { BookingStatusBadge, PermissionBadge } from "@/components/ui/badges";
 import { buttonClass } from "@/components/ui/button";
 import { Alert, PageHeader } from "@/components/ui/misc";
 import { requireStaff } from "@/lib/auth";
 import { getFilterOptions, getHoardingById } from "@/lib/data/hoardings";
 import { getSettings } from "@/lib/data/settings";
-import { formatDateRange, formatINR } from "@/lib/format";
+import { formatDate, formatDateRange, formatINR, todayISO } from "@/lib/format";
+import { isPermissionVerified, PERMISSION_LABELS, permissionState } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import type { BookingStatus } from "@/lib/types";
-import { deleteHoarding } from "../actions";
+import { archiveHoarding, restoreHoarding, setPermissionVerified } from "../actions";
 import { HoardingForm } from "../hoarding-form";
 import { PhotoManager } from "../photo-manager";
 
@@ -35,32 +36,92 @@ export default async function EditHoardingPage({ params, searchParams }: PagePro
       .order("start_date", { ascending: false }),
   ]);
 
+  const today = todayISO();
+  const permState = permissionState(hoarding, today);
+  const verified = isPermissionVerified(hoarding, today);
+  const canVerify = hoarding.permission_status === "approved" && Boolean(hoarding.permission_number.trim()) && permState !== "expired";
+  const archived = Boolean(hoarding.archived_at);
+
   return (
     <>
       <PageHeader
         title={hoarding.name}
-        description={`${hoarding.code} · ${hoarding.district || hoarding.city}`}
+        description={`${hoarding.code} · ${hoarding.district || hoarding.city}${hoarding.previous_codes.length ? ` · formerly ${hoarding.previous_codes.join(", ")}` : ""}`}
         actions={
           <>
-            <Link href={`/hoardings/${hoarding.code}`} target="_blank" className={buttonClass("outline")}>
-              <ExternalLink className="size-4" /> Public page
-            </Link>
+            {archived ? null : (
+              <Link href={`/hoardings/${hoarding.code}`} target="_blank" className={buttonClass("outline")}>
+                <ExternalLink className="size-4" /> Public page
+              </Link>
+            )}
             {session.isAdmin ? (
-              <ActionButton
-                variant="danger"
-                action={deleteHoarding.bind(null, hoarding.id)}
-                confirmText={`Delete ${hoarding.code}? This removes its photos permanently.`}
-                redirectTo="/admin/hoardings"
-              >
-                <Trash2 className="size-4" /> Delete
-              </ActionButton>
+              archived ? (
+                <ActionButton action={restoreHoarding.bind(null, hoarding.id)}>
+                  <ArchiveRestore className="size-4" /> Restore
+                </ActionButton>
+              ) : (
+                <ActionButton
+                  variant="danger"
+                  action={archiveHoarding.bind(null, hoarding.id)}
+                  confirmText={`Archive ${hoarding.code}? It will be hidden from the website and staff lists. Photos, bookings and proposals are kept, and you can restore it later.`}
+                >
+                  <Archive className="size-4" /> Archive
+                </ActionButton>
+              )
             ) : null}
           </>
         }
       />
       <div className="space-y-6">
         {sp.created ? <Alert tone="success">Hoarding created. Now add photographs below.</Alert> : null}
+        {archived ? (
+          <Alert tone="warning">
+            Archived on {formatDate(hoarding.archived_at)}. This hoarding is hidden from the website, proposals and new bookings.
+            {session.isAdmin ? " Restore it to bring it back." : ""}
+          </Alert>
+        ) : null}
         <PhotoManager hoardingId={hoarding.id} photos={hoarding.hoarding_photos} canEdit={session.canEdit} />
+
+        <section className="card p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 className="font-display text-lg font-semibold">Permission</h2>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <PermissionBadge state={permState} verified={verified} />
+                {hoarding.permission_status === "approved" && hoarding.permission_expiry ? (
+                  <span className="text-sm text-navy-500">valid until {formatDate(hoarding.permission_expiry)}</span>
+                ) : null}
+              </div>
+              <dl className="mt-3 grid gap-x-8 gap-y-1 text-sm sm:grid-cols-2">
+                <div><dt className="inline text-navy-500">Status: </dt><dd className="inline">{PERMISSION_LABELS[hoarding.permission_status]}</dd></div>
+                <div><dt className="inline text-navy-500">Number: </dt><dd className="inline">{hoarding.permission_number || "—"}</dd></div>
+                {hoarding.permission_verified_at ? (
+                  <div><dt className="inline text-navy-500">Verified: </dt><dd className="inline">{formatDate(hoarding.permission_verified_at)}</dd></div>
+                ) : null}
+              </dl>
+              {!verified && permState !== "not_required" ? (
+                <p className="mt-2 text-xs text-navy-500">
+                  The website only shows &ldquo;Permission verified&rdquo; after an administrator has checked the approved permission document.
+                </p>
+              ) : null}
+            </div>
+            {session.isAdmin && hoarding.permission_status === "approved" ? (
+              hoarding.permission_verified_at ? (
+                <ActionButton action={setPermissionVerified.bind(null, hoarding.id, false)} confirmText="Remove the verification mark?">
+                  <ShieldOff className="size-4" /> Remove verification
+                </ActionButton>
+              ) : canVerify ? (
+                <ActionButton
+                  variant="primary"
+                  action={setPermissionVerified.bind(null, hoarding.id, true)}
+                  confirmText={`Confirm you have checked permission ${hoarding.permission_number} for ${hoarding.code}.`}
+                >
+                  <ShieldCheck className="size-4" /> Mark verified
+                </ActionButton>
+              ) : null
+            ) : null}
+          </div>
+        </section>
 
         <section className="card p-6">
           <h2 className="font-display text-lg font-semibold">Booking history</h2>
@@ -87,9 +148,7 @@ export default async function EditHoardingPage({ params, searchParams }: PagePro
           )}
         </section>
 
-        {session.canEdit ? (
-          <HoardingForm hoarding={hoarding} districts={options.districts} roads={options.roads} defaultGst={settings.default_gst_percent} />
-        ) : null}
+        {session.canEdit ? <HoardingForm hoarding={hoarding} roads={options.roads} defaultGst={settings.default_gst_percent} /> : null}
       </div>
     </>
   );

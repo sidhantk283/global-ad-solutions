@@ -5,7 +5,8 @@ import { assertAdmin, assertCanEdit } from "@/lib/auth";
 import { dbError, runAction } from "@/lib/actions";
 import { PHOTO_BUCKET } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
-import { HOARDING_STATUSES, type HoardingStatus } from "@/lib/types";
+import { todayISO } from "@/lib/format";
+import { HOARDING_STATUSES, PHOTO_KINDS, type HoardingStatus, type PhotoKind } from "@/lib/types";
 import { firstError, hoardingSchema } from "@/lib/validation";
 
 function revalidateInventory(code?: string) {
@@ -38,19 +39,67 @@ export async function saveHoarding(id: string | null, input: unknown) {
   }, "Hoarding saved");
 }
 
-export async function deleteHoarding(id: string) {
+/** Hoardings are never deleted: archiving hides them everywhere but keeps photos, bookings and proposals intact. */
+export async function archiveHoarding(id: string) {
   return runAction(async () => {
     await assertAdmin();
     const supabase = await createClient();
-    const { count } = await supabase.from("booking_hoardings").select("id", { count: "exact", head: true }).eq("hoarding_id", id);
-    if (count) throw new Error("This hoarding has booking history. Unpublish it instead of deleting so records stay intact.");
-
-    const { data: photos } = await supabase.from("hoarding_photos").select("storage_path").eq("hoarding_id", id);
-    const { error } = await supabase.from("hoardings").delete().eq("id", id);
+    const { count } = await supabase
+      .from("booking_hoardings")
+      .select("id", { count: "exact", head: true })
+      .eq("hoarding_id", id)
+      .eq("is_active", true)
+      .gte("end_date", todayISO());
+    if (count) throw new Error("This hoarding has current or upcoming bookings. Cancel or finish them before archiving.");
+    const { data, error } = await supabase
+      .from("hoardings")
+      .update({ archived_at: new Date().toISOString(), is_published: false, is_featured: false })
+      .eq("id", id)
+      .select("code")
+      .single();
     dbError(error);
-    if (photos?.length) await supabase.storage.from(PHOTO_BUCKET).remove(photos.map((p) => p.storage_path));
+    revalidateInventory(data?.code);
+    revalidatePath(`/admin/hoardings/${id}`);
+  }, "Hoarding archived. It is hidden from the website and can be restored at any time.");
+}
+
+export async function restoreHoarding(id: string) {
+  return runAction(async () => {
+    await assertAdmin();
+    const supabase = await createClient();
+    const { data, error } = await supabase.from("hoardings").update({ archived_at: null }).eq("id", id).select("code").single();
+    dbError(error);
+    revalidateInventory(data?.code);
+    revalidatePath(`/admin/hoardings/${id}`);
+  }, "Hoarding restored. Publish it again when it should appear on the website.");
+}
+
+export async function setPermissionVerified(id: string, verified: boolean) {
+  return runAction(async () => {
+    await assertAdmin();
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("hoardings")
+      .update({ permission_verified_at: verified ? new Date().toISOString() : null })
+      .eq("id", id)
+      .select("code")
+      .single();
+    dbError(error);
+    revalidateInventory(data?.code);
+    revalidatePath(`/admin/hoardings/${id}`);
+  }, verified ? "Permission marked as verified" : "Verification removed");
+}
+
+export async function setPhotoKind(photoId: string, kind: PhotoKind) {
+  return runAction(async () => {
+    await assertCanEdit();
+    if (!PHOTO_KINDS.includes(kind)) throw new Error("Invalid photo type");
+    const supabase = await createClient();
+    const { data, error } = await supabase.from("hoarding_photos").update({ kind }).eq("id", photoId).select("hoarding_id").single();
+    dbError(error);
+    revalidatePath(`/admin/hoardings/${data!.hoarding_id}`);
     revalidateInventory();
-  }, "Hoarding deleted");
+  });
 }
 
 export async function setHoardingStatus(id: string, status: HoardingStatus) {

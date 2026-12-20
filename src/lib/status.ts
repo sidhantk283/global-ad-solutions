@@ -2,13 +2,10 @@ import type { BookingStatus, EnquiryStatus, HoardingStatus, ProposalStatus } fro
 
 export const HOARDING_STATUS_META: Record<HoardingStatus, { label: string; color: string; badge: string }> = {
   available: { label: "Available", color: "#059669", badge: "bg-emerald-50 text-emerald-700 ring-emerald-600/20" },
+  reserved: { label: "Reserved", color: "#d97706", badge: "bg-amber-50 text-amber-800 ring-amber-600/20" },
   booked: { label: "Booked", color: "#dc2626", badge: "bg-rose-50 text-rose-700 ring-rose-600/20" },
-  temporarily_unavailable: {
-    label: "Temporarily Unavailable",
-    color: "#d97706",
-    badge: "bg-amber-50 text-amber-800 ring-amber-600/20",
-  },
-  under_maintenance: { label: "Under Maintenance", color: "#64748b", badge: "bg-slate-100 text-slate-700 ring-slate-500/20" },
+  under_maintenance: { label: "Maintenance", color: "#64748b", badge: "bg-slate-100 text-slate-700 ring-slate-500/20" },
+  inactive: { label: "Inactive", color: "#a1a1aa", badge: "bg-zinc-100 text-zinc-600 ring-zinc-500/20" },
 };
 
 export const ENQUIRY_STATUS_META: Record<EnquiryStatus, { label: string; badge: string }> = {

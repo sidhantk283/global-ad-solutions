@@ -14,7 +14,7 @@ export default async function NewHoardingPage() {
   return (
     <>
       <PageHeader title="Add hoarding" description="Photos can be uploaded after the hoarding is created." />
-      <HoardingForm districts={options.districts} roads={options.roads} defaultGst={settings.default_gst_percent} />
+      <HoardingForm roads={options.roads} defaultGst={settings.default_gst_percent} />
     </>
   );
 }

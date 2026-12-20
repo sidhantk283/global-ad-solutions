@@ -73,7 +73,7 @@ export function ProposalBuilder({
   const conflicts = (id: string) =>
     hasWindow ? windows.filter((w) => w.hoarding_id === id && rangesOverlap(meta.start_date, meta.end_date, w.start_date, w.end_date)) : [];
   const isPitchable = (h: BuilderHoarding) =>
-    h.status !== "under_maintenance" && h.status !== "temporarily_unavailable" && (hasWindow ? conflicts(h.id).length === 0 : h.status === "available");
+    h.status !== "under_maintenance" && h.status !== "inactive" && (hasWindow ? conflicts(h.id).length === 0 : h.status === "available");
 
   const visible = hoardings.filter((h) => {
     if (filter.onlyAvailable && !isPitchable(h)) return false;
@@ -189,7 +189,21 @@ export function ProposalBuilder({
           <ol className="mt-4 space-y-3">
             {selected.map((s, i) => {
               const h = byId.get(s.hoarding_id);
-              if (!h) return null;
+              if (!h) {
+                return (
+                  <li key={s.hoarding_id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                    <span>This hoarding has been archived and can&rsquo;t be pitched.</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelected((list) => list.filter((x) => x.hoarding_id !== s.hoarding_id))}
+                      className="p-1 text-amber-700 hover:text-rose-600"
+                      aria-label="Remove"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </li>
+                );
+              }
               return (
                 <li key={s.hoarding_id} className="rounded-xl border border-navy-100 p-3">
                   <div className="flex items-start gap-2">

@@ -3,7 +3,7 @@ import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { HoardingFilters } from "@/lib/data/hoardings";
 import { HOARDING_STATUS_META } from "@/lib/status";
-import { HOARDING_STATUSES } from "@/lib/types";
+import { PUBLIC_HOARDING_STATUSES } from "@/lib/types";
 
 export function CatalogueFilters({
   filters,
@@ -41,7 +41,7 @@ export function CatalogueFilters({
         <label className="label" htmlFor="status">Availability</label>
         <select id="status" name="status" defaultValue={filters.status ?? ""} className="input">
           <option value="">Any</option>
-          {HOARDING_STATUSES.map((s) => <option key={s} value={s}>{HOARDING_STATUS_META[s].label}</option>)}
+          {PUBLIC_HOARDING_STATUSES.map((s) => <option key={s} value={s}>{HOARDING_STATUS_META[s].label}</option>)}
         </select>
       </div>
       <div>

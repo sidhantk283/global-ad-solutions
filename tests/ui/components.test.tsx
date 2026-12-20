@@ -43,14 +43,25 @@ const hoarding: HoardingWithPhotos = {
   height_ft: 40,
   area_sqft: 1600,
   illumination: "Non-lit",
+  lighting_timings: "",
   facing: "",
   monthly_price: 150000,
   gst_percent: 18,
   discount_percent: 0,
   campaign_price: 0,
+  other_charges: null,
+  other_charges_note: "",
+  additional_notes: "",
+  permission_status: "not_recorded",
+  permission_number: "",
+  permission_expiry: null,
+  permission_verified_at: null,
+  permission_verified_by: null,
   status: "booked",
   is_featured: true,
   is_published: true,
+  archived_at: null,
+  previous_codes: [],
   created_at: "2026-12-01T00:00:00Z",
   updated_at: "2026-12-01T00:00:00Z",
   hoarding_photos: [],
@@ -83,6 +94,13 @@ describe("HoardingCard", () => {
       assert.ok(html.includes(text), `expected "${text}"`);
     }
     assert.ok(html.includes('href="/hoardings/GAS-01"'));
+  });
+
+  it("shows Verified only for an admin-verified, unexpired permission", () => {
+    const approved = { ...hoarding, permission_status: "approved" as const, permission_number: "CCP/1", permission_expiry: "2099-01-01" };
+    assert.ok(!card(approved).includes("Verified"), "approved but unverified");
+    assert.ok(card({ ...approved, permission_verified_at: "2026-12-01T00:00:00Z" }).includes("Verified"));
+    assert.ok(!card({ ...approved, permission_verified_at: "2026-12-01T00:00:00Z", permission_expiry: "2020-01-01" }).includes("Verified"), "expired");
   });
 });
 
@@ -128,5 +146,10 @@ describe("CatalogueFilters", () => {
 
   it("uses a two-column grid on mobile so results are reachable (regression)", () => {
     assert.match(html, /class="card grid grid-cols-2 /);
+  });
+
+  it("offers Reserved but never Inactive to the public", () => {
+    assert.match(html, /<option value="reserved">Reserved/);
+    assert.ok(!html.includes('value="inactive"'));
   });
 });

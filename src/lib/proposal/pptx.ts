@@ -2,7 +2,7 @@ import "server-only";
 import PptxGenJS from "pptxgenjs";
 import { BRAND } from "@/lib/brand";
 import { formatDate, formatDateRange, formatINR, formatNumber } from "@/lib/format";
-import { locationLabel } from "@/lib/hoarding-view";
+import { lightingLabel, locationLabel, siteNotes } from "@/lib/hoarding-view";
 import { toDataUri, type ImageAsset } from "./assets";
 import type { PreparedProposal } from "./prepare";
 import type { StaticMap } from "./static-map";
@@ -144,18 +144,18 @@ export async function renderProposalPptx(p: PreparedProposal): Promise<Buffer> {
       ["Area", `${formatNumber(x.hoarding.area_sqft)} sq.ft`],
       ["Area / district", locationLabel(x.hoarding)],
       ["Road", x.hoarding.road || "—"],
-      ["Illumination", x.hoarding.illumination || "—"],
+      ["Lighting", lightingLabel(x.hoarding) || "—"],
       [`Campaign (${totals.days} days)`, formatINR(x.amount)],
     ];
     details.forEach(([k, v], i) => {
       const dx = 8.2 + (i % 2) * 2.35;
       const dy = 1.7 + Math.floor(i / 2) * 0.62;
       slide.addText(k.toUpperCase(), { x: dx, y: dy, w: 2.3, h: 0.22, fontSize: 7.5, color: MUTED });
-      slide.addText(v, { x: dx, y: dy + 0.2, w: 2.3, h: 0.32, fontSize: 11, bold: true, color: NAVY });
+      slide.addText(v, { x: dx, y: dy + 0.2, w: 2.3, h: 0.32, fontSize: v.length > 22 ? 8.5 : 11, bold: true, color: NAVY, fit: "shrink" });
     });
-    addMap(slide, x.map, 8.2, 3.65, 4.63);
-    const notes = [x.note, x.hoarding.visibility_notes].filter(Boolean).join("\n");
-    if (notes) slide.addText(notes, { x: 8.2, y: 6.8 - 0.05, w: 4.63, h: 0.25, fontSize: 8, italic: true, color: NAVY, fit: "shrink" });
+    addMap(slide, x.map, 8.2, 3.65, 4.2);
+    const notes = [x.note, ...siteNotes({ ...x.hoarding, landmarks: "" })].filter(Boolean).join("\n");
+    if (notes) slide.addText(notes, { x: 8.2, y: 6.5, w: 4.63, h: 0.5, fontSize: 8, italic: true, color: NAVY, valign: "top", fit: "shrink" });
     addFooter(slide, settings.proposal_footer, code);
   }
 

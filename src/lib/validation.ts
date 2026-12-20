@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CLIENT_TAGS, HOARDING_STATUSES } from "@/lib/types";
+import { CLIENT_TAGS, DISTRICTS, HOARDING_STATUSES, PERMISSION_STATUSES } from "@/lib/types";
 
 const optionalDate = z
   .string()
@@ -45,7 +45,7 @@ export const hoardingSchema = z.object({
   name: z.string().trim().min(2, "Name is required").max(200),
   description: z.string().trim().max(4000).default(""),
   city: z.string().trim().max(100).default("Goa"),
-  district: z.string().trim().max(100).default(""),
+  district: z.enum(DISTRICTS, "Select North Goa or South Goa"),
   area: z.string().trim().max(100).default(""),
   road: z.string().trim().max(200).default(""),
   address: z.string().trim().max(500).default(""),
@@ -57,11 +57,18 @@ export const hoardingSchema = z.object({
   width_ft: z.coerce.number().positive("Width must be greater than 0"),
   height_ft: z.coerce.number().positive("Height must be greater than 0"),
   illumination: z.string().trim().max(50).default("Non-lit"),
+  lighting_timings: z.string().trim().max(100).default(""),
   facing: z.string().trim().max(100).default(""),
   monthly_price: z.coerce.number().min(0, "Price must be 0 or more"),
   gst_percent: optionalNumber,
   discount_percent: optionalNumber.refine((v) => v === null || v <= 100, "Discount must be 0–100"),
   campaign_price: optionalNumber.transform((v) => (v === 0 ? null : v)),
+  other_charges: optionalNumber.optional().transform((v) => v || null),
+  other_charges_note: z.string().trim().max(200).default(""),
+  additional_notes: z.string().trim().max(2000).default(""),
+  permission_status: z.enum(PERMISSION_STATUSES).default("not_recorded"),
+  permission_number: z.string().trim().max(100).default(""),
+  permission_expiry: optionalDate.optional().transform((v) => v ?? null),
   status: z.enum(HOARDING_STATUSES),
   is_featured: z.boolean().default(false),
   is_published: z.boolean().default(true),

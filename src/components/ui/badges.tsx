@@ -1,4 +1,6 @@
 import { clsx } from "clsx";
+import { ShieldCheck } from "lucide-react";
+import { PERMISSION_STATE_META, type PermissionState } from "@/lib/permissions";
 import {
   BOOKING_STATUS_META,
   ENQUIRY_STATUS_META,
@@ -32,6 +34,16 @@ export function BookingStatusBadge({ status }: { status: BookingStatus }) {
 export function ProposalStatusBadge({ status }: { status: ProposalStatus }) {
   const meta = PROPOSAL_STATUS_META[status];
   return <span className={clsx(pill, meta.badge)}>{meta.label}</span>;
+}
+
+export function PermissionBadge({ state, verified }: { state: PermissionState; verified?: boolean }) {
+  const meta = PERMISSION_STATE_META[state];
+  return (
+    <span className={clsx(pill, meta.badge)}>
+      {verified ? <ShieldCheck className="size-3.5" aria-hidden /> : null}
+      {verified ? `${meta.label} · verified` : meta.label}
+    </span>
+  );
 }
 
 export function Tag({ children }: { children: React.ReactNode }) {
