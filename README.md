@@ -106,9 +106,14 @@ Then open **Admin → Settings** and fill in company name, phone, WhatsApp numbe
 1. Push this folder to a GitHub repository.
 2. In [Vercel](https://vercel.com) → *Add New → Project* → import the repo (framework auto-detects Next.js).
 3. Add the environment variables from section 1. Set `NEXT_PUBLIC_SITE_URL` to your real domain
-   (e.g. `https://globaladsolutions.in`).
+   (live site: `https://goanads.vercel.app`).
 4. Deploy. Add your custom domain under *Project → Settings → Domains*.
 5. In Supabase → *Authentication → URL Configuration* set **Site URL** to the same domain.
+
+**Changing the address later:** add the new domain in Vercel, update `NEXT_PUBLIC_SITE_URL`, add the old
+host to `LEGACY_HOSTS` in `next.config.ts` (old links then redirect permanently to the new address) and
+redeploy. Staff sign in again on the new address. The site first ran at `global-ad-solutions.vercel.app`,
+which now redirects to `goanads.vercel.app`.
 
 PDF/PPTX generation runs in a serverless function (up to 60 s), which fits in the Vercel free tier.
 `vercel.json` pins functions to `bom1` (Mumbai) so they sit next to the Supabase database — change it if your

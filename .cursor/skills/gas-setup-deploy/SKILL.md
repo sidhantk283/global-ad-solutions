@@ -27,6 +27,9 @@ service-role key to the app. Without Supabase vars every layout renders `SetupNo
 ## Vercel
 
 Import repo → set the env vars → deploy. Set Supabase Auth "Site URL" to the production domain.
+Production is `https://goanads.vercel.app` (`NEXT_PUBLIC_SITE_URL`). Previous hosts are listed in
+`LEGACY_HOSTS` in `next.config.ts` and 308 to `NEXT_PUBLIC_SITE_URL`; add the old host there when the domain
+changes again. Change env values with `vercel env update` (the CLI refuses `env rm` without human approval).
 Proposal downloads run in a Node serverless function (`maxDuration = 60`).
 
 ## Troubleshooting
