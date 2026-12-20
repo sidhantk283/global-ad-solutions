@@ -44,6 +44,7 @@ export function HoardingCard({ hoarding, settings }: { hoarding: HoardingWithPho
         </div>
       </Link>
       <div className="flex flex-1 flex-col p-5">
+        <p className="text-[11px] font-semibold tracking-wide text-navy-400 uppercase">Hoarding / billboard</p>
         <Link href={href}>
           <h3 className="font-display text-lg font-semibold text-navy-950 group-hover:text-navy-700">{hoarding.name}</h3>
         </Link>

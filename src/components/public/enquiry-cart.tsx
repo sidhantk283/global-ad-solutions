@@ -1,9 +1,12 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { syncCartItems } from "@/lib/cart";
+import { MAX_ENQUIRY_ITEMS, addCartItems, syncCartItems } from "@/lib/cart";
+import type { HoardingStatus } from "@/lib/types";
 
 export type CartItemKind = "hoarding" | "shelter_panel" | "shelter_package";
+/** "partial" = a package where some panels are taken. */
+export type CartItemStatus = HoardingStatus | "partial";
 
 export interface CartItem {
   /** Hoarding, shelter panel or shelter package id. */
@@ -20,8 +23,10 @@ export interface CartItem {
   height_ft: number;
   area_sqft: number;
   monthlyRate: number;
-  /** Installation + printing, charged once. */
+  /** Charged once: installation + printing for shelters, "other charges" for hoardings. */
   oneTimeCharges?: number;
+  /** Current availability; refreshed from live inventory when the basket syncs. */
+  status?: CartItemStatus;
   photo?: string;
 }
 
@@ -31,6 +36,8 @@ interface CartContextValue {
   loaded: boolean;
   has: (id: string) => boolean;
   add: (item: CartItem) => void;
+  /** Adds items not already selected, up to the enquiry limit; returns how many were added. */
+  addMany: (items: CartItem[]) => number;
   remove: (id: string) => void;
   toggle: (item: CartItem) => void;
   clear: () => void;
@@ -60,19 +67,37 @@ export function EnquiryCartProvider({ children }: { children: React.ReactNode })
   }, [items, loaded]);
 
   const has = useCallback((id: string) => items.some((i) => i.id === id), [items]);
-  const add = useCallback((item: CartItem) => setItems((prev) => (prev.some((i) => i.id === item.id) ? prev : [...prev, item])), []);
+  const add = useCallback(
+    (item: CartItem) =>
+      setItems((prev) => (prev.some((i) => i.id === item.id) || prev.length >= MAX_ENQUIRY_ITEMS ? prev : [...prev, item])),
+    [],
+  );
+  const addMany = useCallback(
+    (more: CartItem[]) => {
+      const next = addCartItems(items, more);
+      setItems(next);
+      return next.length - items.length;
+    },
+    [items],
+  );
   const remove = useCallback((id: string) => setItems((prev) => prev.filter((i) => i.id !== id)), []);
   const toggle = useCallback(
     (item: CartItem) =>
-      setItems((prev) => (prev.some((i) => i.id === item.id) ? prev.filter((i) => i.id !== item.id) : [...prev, item])),
+      setItems((prev) =>
+        prev.some((i) => i.id === item.id)
+          ? prev.filter((i) => i.id !== item.id)
+          : prev.length >= MAX_ENQUIRY_ITEMS
+            ? prev
+            : [...prev, item],
+      ),
     [],
   );
   const clear = useCallback(() => setItems([]), []);
   const sync = useCallback((current: Record<string, CartItem>) => setItems((prev) => syncCartItems(prev, current)), []);
 
   const value = useMemo(
-    () => ({ items, loaded, has, add, remove, toggle, clear, sync }),
-    [items, loaded, has, add, remove, toggle, clear, sync],
+    () => ({ items, loaded, has, add, addMany, remove, toggle, clear, sync }),
+    [items, loaded, has, add, addMany, remove, toggle, clear, sync],
   );
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

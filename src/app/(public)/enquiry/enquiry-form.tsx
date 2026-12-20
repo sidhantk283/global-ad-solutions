@@ -6,6 +6,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { CheckCircle2, MessageCircle, Trash2 } from "lucide-react";
 import { useEnquiryCart, type CartItem } from "@/components/public/enquiry-cart";
 import { PhotoPlaceholder } from "@/components/public/hoarding-card";
+import { ClearSelectionButton } from "@/components/public/selection-controls";
+import { AvailabilityBadge } from "@/components/ui/badges";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
 import { Alert, Field } from "@/components/ui/misc";
 import { formatDateRange, formatINR, formatNumber, formatSize, todayISO } from "@/lib/format";
@@ -54,6 +56,10 @@ export function EnquiryForm({
 
   const totals = cartTotals(items);
   const monthlyTotal = totals.monthly;
+  const groups = [
+    { title: "Hoardings", items: items.filter((i) => !isShelterItem(i)), monthly: totals.hoardingsMonthly },
+    { title: "Bus shelters", items: items.filter(isShelterItem), monthly: totals.sheltersMonthly },
+  ].filter((g) => g.items.length);
   const months = dates.start && dates.end && dates.end >= dates.start ? campaignMonths(dates.start, dates.end) : null;
 
   if (success) {
@@ -184,44 +190,54 @@ export function EnquiryForm({
               <Link href="/bus-shelter-advertising" className="font-semibold text-navy-900 underline">bus shelters</Link> and use “Add to enquiry”.
             </div>
           ) : (
-            <ul className="mt-5 divide-y divide-navy-50">
-              {items.map((i) => (
-                <li key={i.id} className="flex gap-3 py-3">
-                  <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-navy-100">
-                    {i.photo ? <Image src={i.photo} alt={i.name} fill sizes="64px" className="object-cover" /> : <PhotoPlaceholder label={i.code} />}
+            <div className="mt-4 space-y-5">
+              {groups.map((g) => (
+                <section key={g.title}>
+                  <div className="flex items-baseline justify-between border-b border-navy-100 pb-1.5">
+                    <h3 className="text-xs font-semibold tracking-wide text-navy-500 uppercase">{g.title} ({g.items.length})</h3>
+                    <span className="text-sm font-semibold">{formatINR(g.monthly)}<span className="text-xs font-normal text-navy-400">/month</span></span>
                   </div>
-                  <div className="min-w-0 flex-1 text-sm">
-                    <p className="text-[11px] font-semibold text-gold-700">
-                      {i.code} <span className="font-normal text-navy-400">· {isShelterItem(i) ? "Bus shelter" : "Hoarding"}</span>
-                    </p>
-                    <p className="truncate font-semibold">{i.name}</p>
-                    {i.format ? <p className="text-xs font-medium text-navy-700">{i.format}</p> : null}
-                    <p className="text-xs text-navy-500">
-                      {[i.location, i.width_ft > 0 ? formatSize(i.width_ft, i.height_ft) : "", `${formatNumber(i.area_sqft)} sq.ft`].filter(Boolean).join(" · ")}
-                    </p>
-                    <p className="text-xs font-semibold text-navy-800">
-                      {formatINR(i.monthlyRate)}/month
-                      {i.oneTimeCharges ? <span className="font-normal text-navy-500"> + {formatINR(i.oneTimeCharges)} one-time</span> : null}
-                    </p>
-                  </div>
-                  <button type="button" onClick={() => remove(i.id)} className="self-start p-1 text-navy-300 hover:text-rose-600" aria-label={`Remove ${i.code}`}>
-                    <Trash2 className="size-4" />
-                  </button>
-                </li>
+                  <ul className="divide-y divide-navy-50">
+                    {g.items.map((i) => (
+                      <li key={i.id} className="flex gap-3 py-3">
+                        <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-navy-100">
+                          {i.photo ? <Image src={i.photo} alt={i.name} fill sizes="64px" className="object-cover" /> : <PhotoPlaceholder label={i.code} />}
+                        </div>
+                        <div className="min-w-0 flex-1 text-sm">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[11px] font-semibold text-gold-700">{i.code}</p>
+                            {i.status ? <AvailabilityBadge status={i.status} className="px-2 text-[10px]" /> : null}
+                          </div>
+                          <p className="truncate font-semibold">{i.name}</p>
+                          {i.format ? <p className="text-xs font-medium text-navy-700">{i.format}</p> : null}
+                          <p className="text-xs text-navy-500">
+                            {[i.location, i.width_ft > 0 ? formatSize(i.width_ft, i.height_ft) : "", `${formatNumber(i.area_sqft)} sq.ft`].filter(Boolean).join(" · ")}
+                          </p>
+                          <p className="text-xs font-semibold text-navy-800">
+                            {formatINR(i.monthlyRate)}/month
+                            {i.oneTimeCharges ? <span className="font-normal text-navy-500"> + {formatINR(i.oneTimeCharges)} one-time</span> : null}
+                          </p>
+                        </div>
+                        <button type="button" onClick={() => remove(i.id)} className="self-start p-1 text-navy-300 hover:text-rose-600" aria-label={`Remove ${i.code}${i.format ? ` ${i.format}` : ""}`}>
+                          <Trash2 className="size-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+              <div className="flex justify-end">
+                <ClearSelectionButton />
+              </div>
+            </div>
           )}
           {items.length > 0 ? (
             <div className="mt-4 space-y-1 rounded-xl bg-navy-50 p-4 text-sm">
-              {totals.hoardingCount && totals.shelterCount ? (
-                <>
-                  <div className="flex justify-between"><span className="text-navy-500">Hoardings ({totals.hoardingCount})</span><span>{formatINR(totals.hoardingsMonthly)}/month</span></div>
-                  <div className="flex justify-between"><span className="text-navy-500">Bus shelters ({totals.shelterCount})</span><span>{formatINR(totals.sheltersMonthly)}/month</span></div>
-                </>
-              ) : null}
-              <div className="flex justify-between"><span className="text-navy-500">Combined monthly rate</span><span className="font-semibold">{formatINR(monthlyTotal)}</span></div>
+              <div className="flex justify-between"><span className="text-navy-500">Hoardings ({totals.hoardingCount})</span><span>{formatINR(totals.hoardingsMonthly)}/month</span></div>
+              <div className="flex justify-between"><span className="text-navy-500">Bus shelters ({totals.shelterCount})</span><span>{formatINR(totals.sheltersMonthly)}/month</span></div>
+              <div className="flex justify-between border-t border-navy-100 pt-1"><span className="font-medium text-navy-700">Combined estimated monthly cost</span><span className="font-semibold">{formatINR(monthlyTotal)}</span></div>
               {totals.oneTime ? (
-                <div className="flex justify-between"><span className="text-navy-500">One-time installation & printing</span><span>{formatINR(totals.oneTime)}</span></div>
+                <div className="flex justify-between"><span className="text-navy-500">One-time charges (installation, printing, other)</span><span>{formatINR(totals.oneTime)}</span></div>
               ) : null}
               {months ? (
                 <>
@@ -230,7 +246,8 @@ export function EnquiryForm({
                 </>
               ) : null}
               <p className="pt-1 text-xs text-navy-400">
-                Excludes {gstPercent}% GST{totals.hoardingCount ? " and hoarding printing & mounting" : ""}. Final quote shared by our team.
+                Excludes {gstPercent}% GST. Printing and mounting for hoardings are quoted separately unless shown above. Final quote
+                shared by our team.
               </p>
             </div>
           ) : null}

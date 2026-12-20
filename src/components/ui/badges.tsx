@@ -21,6 +21,17 @@ export function HoardingStatusBadge({ status, className }: { status: HoardingSta
   );
 }
 
+/** Availability of a selected space; "partial" is a shelter package with some panels taken. */
+export function AvailabilityBadge({ status, className }: { status: HoardingStatus | "partial"; className?: string }) {
+  if (status !== "partial") return <HoardingStatusBadge status={status} className={className} />;
+  return (
+    <span className={clsx(pill, "bg-amber-50 text-amber-800 ring-amber-600/20", className)}>
+      <span className="size-1.5 rounded-full bg-amber-500" />
+      Partly taken
+    </span>
+  );
+}
+
 export function EnquiryStatusBadge({ status }: { status: EnquiryStatus }) {
   const meta = ENQUIRY_STATUS_META[status];
   return <span className={clsx(pill, meta.badge)}>{meta.label}</span>;

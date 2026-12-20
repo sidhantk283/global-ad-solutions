@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { EnquiryForm } from "./enquiry-form";
 import { listHoardings } from "@/lib/data/hoardings";
 import { getSettings } from "@/lib/data/settings";
-import { listShelters } from "@/lib/data/shelters";
+import { listSheltersOrEmpty } from "@/lib/data/shelters";
 import { toCartItem } from "@/lib/hoarding-view";
 import { shelterCartItems } from "@/lib/shelters";
 
@@ -16,10 +16,7 @@ export default async function EnquiryPage() {
   const [settings, hoardings, shelters] = await Promise.all([
     getSettings(),
     listHoardings(),
-    listShelters().catch((err) => {
-      console.error("enquiry: could not load bus shelters", err);
-      return [];
-    }),
+    listSheltersOrEmpty("enquiry"),
   ]);
   const current = Object.fromEntries([
     ...hoardings.map((h) => [h.id, toCartItem(h, settings)] as const),

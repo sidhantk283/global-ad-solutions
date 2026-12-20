@@ -172,6 +172,16 @@ shows hoarding and bus shelter subtotals, a combined monthly total and one-time 
 and packages are archived, never deleted. Shelter permissions use the same admin-only verification and
 appear in the dashboard's renewal list.
 
+## 5b. Browsing all advertising media
+
+The homepage has a card for each category (hoardings and bus shelters) with live counts. Its main button
+opens `/advertising-media`, which lists both categories together with category tabs, filters (search,
+district, village, maximum monthly price, size range, available now) and a grid or combined map view;
+shelter pins are labelled **BS**. Each category has a *Select all available* button. For bus shelters this
+selects every available panel that is sold individually; packages are still chosen on the shelter's own page.
+Once anything is selected, a bar at the bottom of the public pages shows the count, the monthly subtotal for
+each category and a link to review the enquiry. A basket holds up to 50 spaces.
+
 ## 6. Clients, enquiries and bookings
 
 - **Clients** (*Admin → Clients*): company, brand, contact person, phone, email, GSTIN, address, tags
@@ -213,7 +223,7 @@ The hoardings, bus shelters (one row per panel), clients, enquiries and bookings
 ## Project layout
 
 ```
-src/app/(public)/          public site: home, /hoardings, /bus-shelter-advertising, /enquiry
+src/app/(public)/          public site: home, /advertising-media, /hoardings, /bus-shelter-advertising, /enquiry
 src/app/admin/(dashboard)/ admin pages (each folder has page.tsx + actions.ts)
 src/app/api/admin/         PDF/PPTX proposal downloads and CSV exports
 src/lib/                   pricing, validation, formatting, data access, auth helpers

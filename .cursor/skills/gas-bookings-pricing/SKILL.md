@@ -46,7 +46,11 @@ description: Business rules for hoarding availability, bookings, status sync, en
   cover hoardings only.
 - `submit_enquiry(..., p_panel_ids, p_package_ids)` snapshots label, monthly price and one-time charges into
   `enquiry_shelter_items`; it skips archived/inactive items, panels not sold individually, and unpublished,
-  archived or inactive shelters. Combined limit 50 spaces per enquiry.
+  archived or inactive shelters. Combined limit 50 spaces per enquiry (`MAX_ENQUIRY_ITEMS` in `lib/cart.ts`
+  must match; the basket stops adding at 50).
+- Public "select all" adds available hoardings, or a shelter's available panels that are sold individually
+  (only when the shelter itself is available). Packages are never bulk-selected. In the basket, hoarding
+  `other_charges` count as one-time charges; the enquiry shows hoarding and shelter subtotals separately.
 
 ## Lifecycles
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { ShelterWithDetails } from "@/lib/types";
@@ -85,6 +86,17 @@ export async function listShelters(filters: ShelterFilters = {}, opts: { include
   const { data, error } = await query.order("is_featured", { ascending: false }).order("code");
   if (error) throw new Error(error.message);
   return (data ?? []).map((r) => normaliseShelter(r));
+}
+
+/** For pages where shelters sit beside hoardings: a shelter failure must not take the hoardings down too. */
+export async function listSheltersOrEmpty(context: string) {
+  try {
+    return await listShelters();
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error(`${context}: could not load bus shelters`, err);
+    return [];
+  }
 }
 
 /** Finds a shelter by its current ID or a previous one (callers redirect when `code` differs). */

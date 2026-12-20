@@ -11,10 +11,10 @@ import { CartLink } from "./cart-button";
 
 const NAV = [
   { href: "/", label: "Home" },
+  { href: "/advertising-media", label: "All media" },
   { href: "/hoardings", label: "Hoardings" },
   { href: "/bus-shelter-advertising", label: "Bus shelters" },
-  { href: "/hoardings?view=map", label: "Map" },
-  { href: "/#why-us", label: "Why us" },
+  { href: "/advertising-media?view=map", label: "Map" },
   { href: "/#contact", label: "Contact" },
 ];
 

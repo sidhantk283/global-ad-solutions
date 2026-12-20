@@ -1,13 +1,29 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, CalendarCheck, Eye, Mail, MapPin, MessageCircle, Phone, Ruler, UserRound } from "lucide-react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  BusFront,
+  CalendarCheck,
+  Eye,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Ruler,
+  Signpost,
+  UserRound,
+} from "lucide-react";
 import { HoardingCard } from "@/components/public/hoarding-card";
+import { ShelterCard } from "@/components/public/shelter-card";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { BRAND } from "@/lib/brand";
 import { listHoardings } from "@/lib/data/hoardings";
 import { getSettings } from "@/lib/data/settings";
+import { listSheltersOrEmpty } from "@/lib/data/shelters";
 import { SITE_URL } from "@/lib/env";
 import { primaryPhoto } from "@/lib/hoarding-view";
+import { shelterCoverPhoto, summariseShelter } from "@/lib/shelters";
 import { whatsappLink } from "@/lib/whatsapp";
 
 const WHY_US = [
@@ -20,11 +36,44 @@ const WHY_US = [
 ];
 
 export default async function HomePage() {
-  const [settings, all] = await Promise.all([getSettings(), listHoardings()]);
-  const featured = (all.filter((h) => h.is_featured).length ? all.filter((h) => h.is_featured) : all).slice(0, 6);
+  const [settings, all, shelters] = await Promise.all([
+    getSettings(),
+    listHoardings(),
+    listSheltersOrEmpty("home"),
+  ]);
+  const featuredShelters = shelters.filter((s) => s.is_featured).slice(0, 3);
+  const featuredHoardings = all.filter((h) => h.is_featured);
+  const featured = (featuredHoardings.length ? featuredHoardings : all).slice(0, 6 - featuredShelters.length);
   const heroImage = settings.hero_image_url || featured.map(primaryPhoto).find(Boolean);
   const available = all.filter((h) => h.status === "available").length;
-  const districts = new Set(all.map((h) => h.district).filter(Boolean)).size;
+  const freeFaces = shelters.reduce((n, s) => n + summariseShelter(s).availablePanels, 0);
+  const hoardingPhoto = [...featuredHoardings, ...all].map(primaryPhoto).find(Boolean);
+  const shelterPhoto = [...featuredShelters, ...shelters].map(shelterCoverPhoto).find(Boolean);
+
+  const categories = [
+    {
+      title: "Hoarding & Billboard Advertising",
+      body: "Large-format sites on highways, airport routes, city junctions and commercial hubs across North and South Goa.",
+      formats: ["Premium hoardings", "Highway billboards", "Airport-route hoardings", "City & commercial locations"],
+      count: all.length ? `${all.length} hoarding${all.length === 1 ? "" : "s"} · ${available} available now` : "Listings coming soon",
+      href: "/hoardings",
+      cta: "Explore hoardings",
+      photo: hoardingPhoto,
+      icon: Signpost,
+    },
+    {
+      title: "Bus Shelter & Bus Stop Advertising",
+      body: "Street-level panels where commuters wait every day. Book a single face, a backlit panel, or brand the whole shelter.",
+      formats: ["Front & back panels", "Side panels", "Backlit faces", "Full shelter branding"],
+      count: shelters.length
+        ? `${shelters.length} bus shelter${shelters.length === 1 ? "" : "s"} · ${freeFaces} face${freeFaces === 1 ? "" : "s"} available`
+        : "Listings coming soon",
+      href: "/bus-shelter-advertising",
+      cta: "Explore bus shelters",
+      photo: shelterPhoto,
+      icon: BusFront,
+    },
+  ];
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -59,19 +108,24 @@ export default async function HomePage() {
               Premium hoardings, billboards and bus shelter advertising across North and South Goa — advertise with confidence.
             </p>
             <div className="mt-10 flex flex-wrap gap-3">
-              <ButtonLink href="/hoardings" variant="gold" size="lg">
-                Explore Hoardings <ArrowRight className="size-4" />
+              <ButtonLink href="/advertising-media" variant="gold" size="lg">
+                Explore all advertising media <ArrowRight className="size-4" />
               </ButtonLink>
-              <Link href="/hoardings?view=map" className={buttonClass("outline", "lg", "border-white/30 bg-white/5 text-white hover:bg-white/10")}>
-                View on map
+              <Link href="/hoardings" className={buttonClass("outline", "lg", "border-white/30 bg-white/5 text-white hover:bg-white/10")}>
+                Hoardings
+              </Link>
+              <Link href="/bus-shelter-advertising" className={buttonClass("outline", "lg", "border-white/30 bg-white/5 text-white hover:bg-white/10")}>
+                Bus shelters
               </Link>
             </div>
           </div>
           <dl className="mt-16 grid max-w-xl grid-cols-3 gap-6 border-t border-white/10 pt-8">
             {[
               { k: "Hoardings", v: all.length },
-              { k: "Available now", v: available },
-              { k: "Districts", v: districts },
+              shelters.length
+                ? { k: "Bus shelters", v: shelters.length }
+                : { k: "Districts", v: new Set(all.map((h) => h.district).filter(Boolean)).size },
+              { k: "Spaces available", v: available + freeFaces },
             ].map((s) => (
               <div key={s.k}>
                 <dt className="text-xs tracking-wide text-navy-300 uppercase">{s.k}</dt>
@@ -79,6 +133,53 @@ export default async function HomePage() {
               </div>
             ))}
           </dl>
+        </div>
+      </section>
+
+      <section id="media" className="container-page pt-20">
+        <div className="max-w-2xl">
+          <p className="eyebrow">Advertising categories</p>
+          <h2 className="mt-2 font-display text-3xl font-semibold sm:text-4xl">Choose how you want to be seen</h2>
+        </div>
+        <div className="mt-10 grid gap-6 lg:grid-cols-2">
+          {categories.map(({ title, body, formats, count, href, cta, photo, icon: Icon }) => (
+            <article key={href} className="card group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-xl">
+              <Link href={href} className="relative block aspect-[16/9] overflow-hidden bg-navy-900">
+                {photo ? (
+                  <Image src={photo} alt={title} fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover transition duration-500 group-hover:scale-105" />
+                ) : (
+                  <div className="flex h-full items-center justify-center bg-gradient-to-br from-navy-800 to-navy-950">
+                    <Icon className="size-16 text-gold-500/70" />
+                  </div>
+                )}
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy-950/90 to-transparent p-5 pt-16">
+                  <p className="inline-flex items-center gap-2 text-sm font-semibold text-white">
+                    <Icon className="size-4 text-gold-500" /> {count}
+                  </p>
+                </div>
+              </Link>
+              <div className="flex flex-1 flex-col p-6">
+                <h3 className="font-display text-2xl font-semibold text-navy-950">{title}</h3>
+                <p className="mt-2 text-navy-600">{body}</p>
+                <ul className="mt-4 flex flex-wrap gap-2">
+                  {formats.map((f) => (
+                    <li key={f} className="rounded-full bg-navy-50 px-3 py-1 text-xs font-medium text-navy-700">{f}</li>
+                  ))}
+                </ul>
+                <div className="mt-auto pt-6">
+                  <ButtonLink href={href} variant="primary">
+                    {cta} <ArrowRight className="size-4" />
+                  </ButtonLink>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="mt-8 flex flex-col items-center gap-2 text-center">
+          <ButtonLink href="/advertising-media" variant="gold" size="lg">
+            Explore all advertising media <ArrowRight className="size-4" />
+          </ButtonLink>
+          <p className="text-sm text-navy-500">See hoardings and bus shelters together, then combine them in one enquiry.</p>
         </div>
       </section>
 
@@ -113,14 +214,17 @@ export default async function HomePage() {
             <p className="eyebrow">Featured locations</p>
             <h2 className="mt-2 font-display text-3xl font-semibold sm:text-4xl">Premium sites, ready to book</h2>
           </div>
-          <Link href="/hoardings" className="inline-flex items-center gap-1 text-sm font-semibold text-navy-800 hover:text-gold-700">
-            View all hoardings <ArrowRight className="size-4" />
+          <Link href="/advertising-media" className="inline-flex items-center gap-1 text-sm font-semibold text-navy-800 hover:text-gold-700">
+            View all advertising media <ArrowRight className="size-4" />
           </Link>
         </div>
-        {featured.length ? (
+        {featured.length || featuredShelters.length ? (
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {featured.map((h) => (
               <HoardingCard key={h.id} hoarding={h} settings={settings} />
+            ))}
+            {featuredShelters.map((s) => (
+              <ShelterCard key={s.id} shelter={s} />
             ))}
           </div>
         ) : (
@@ -154,7 +258,7 @@ export default async function HomePage() {
             <p className="eyebrow">Contact</p>
             <h2 className="mt-2 font-display text-3xl font-semibold">Plan your next campaign with us</h2>
             <p className="mt-4 text-navy-600">
-              Shortlist hoardings, send an enquiry, and our team will share availability and a tailored proposal.
+              Shortlist hoardings and bus shelter panels, send an enquiry, and our team will share availability and a tailored proposal.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/enquiry" variant="primary">Send an enquiry</ButtonLink>

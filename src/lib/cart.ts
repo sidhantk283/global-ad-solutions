@@ -1,8 +1,24 @@
 import type { CartItem } from "@/components/public/enquiry-cart";
 
+/** Matches the limit enforced by `enquirySchema` and `submit_enquiry`. */
+export const MAX_ENQUIRY_ITEMS = 50;
+
 /** Replace saved cart entries with current inventory data; drop sites that are no longer published. */
 export function syncCartItems(items: CartItem[], current: Record<string, CartItem>) {
   return items.flatMap((item) => (current[item.id] ? [current[item.id]] : []));
+}
+
+/** Appends items that aren't selected yet, stopping at the enquiry limit. */
+export function addCartItems(items: CartItem[], more: CartItem[]) {
+  const ids = new Set(items.map((i) => i.id));
+  const next = [...items];
+  for (const item of more) {
+    if (next.length >= MAX_ENQUIRY_ITEMS) break;
+    if (ids.has(item.id)) continue;
+    ids.add(item.id);
+    next.push(item);
+  }
+  return next;
 }
 
 export function isShelterItem(item: Pick<CartItem, "kind">) {

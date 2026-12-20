@@ -22,6 +22,8 @@ export function toCartItem(h: HoardingWithPhotos, settings: AppSettings): CartIt
     height_ft: h.height_ft,
     area_sqft: h.area_sqft,
     monthlyRate: effectiveMonthlyRate(h, settings),
+    oneTimeCharges: h.other_charges ?? undefined,
+    status: h.status,
     photo: primaryPhoto(h),
   };
 }

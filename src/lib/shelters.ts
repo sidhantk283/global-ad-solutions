@@ -145,6 +145,7 @@ export function panelCartItem(s: ShelterWithDetails, panel: ShelterPanel): CartI
     area_sqft: panel.area_sqft,
     monthlyRate: panel.monthly_price,
     oneTimeCharges: oneTimeCharges(panel),
+    status: effectivePanelStatus(s, panel),
     photo: coverPhoto(s, panel.id),
   };
 }
@@ -163,6 +164,7 @@ export function packageCartItem(s: ShelterWithDetails, pkg: ShelterPackage): Car
     area_sqft: packageArea(pkg, panels),
     monthlyRate: pkg.monthly_price,
     oneTimeCharges: oneTimeCharges(pkg),
+    status: isPackageAvailable(s, pkg, panels) ? "available" : "partial",
     photo: coverPhoto(s),
   };
 }

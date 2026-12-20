@@ -6,7 +6,7 @@ import { HoardingMap } from "@/components/map/hoarding-map";
 import { AddToEnquiryButton } from "@/components/public/cart-button";
 import { PhotoGallery } from "@/components/public/photo-gallery";
 import { ShelterCard } from "@/components/public/shelter-card";
-import { HoardingStatusBadge } from "@/components/ui/badges";
+import { AvailabilityBadge, HoardingStatusBadge } from "@/components/ui/badges";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { DetailRow } from "@/components/ui/misc";
 import { BRAND } from "@/lib/brand";
@@ -146,13 +146,7 @@ export default async function ShelterDetailPage({ params }: PageProps<"/bus-shel
                     <div key={k.id} className="card flex flex-col p-5">
                       <div className="flex items-start justify-between gap-3">
                         <h3 className="font-display text-lg font-semibold">{k.name}</h3>
-                        {available ? (
-                          <HoardingStatusBadge status="available" />
-                        ) : (
-                          <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-amber-800 ring-1 ring-amber-600/20 ring-inset">
-                            Partly taken
-                          </span>
-                        )}
+                        <AvailabilityBadge status={available ? "available" : "partial"} />
                       </div>
                       {k.description ? <p className="mt-1 text-sm text-navy-600">{k.description}</p> : null}
                       <ul className="mt-3 space-y-1 text-sm text-navy-700">

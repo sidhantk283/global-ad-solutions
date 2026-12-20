@@ -4,7 +4,8 @@
 
 | URL | File | Notes |
 | --- | --- | --- |
-| `/` | `src/app/(public)/page.tsx` | Hero, featured hoardings, why-us, contact |
+| `/` | `src/app/(public)/page.tsx` | Hero, category cards (live counts, auto cover photos), featured hoardings + shelters, why-us, contact |
+| `/advertising-media` | `src/app/(public)/advertising-media/page.tsx` | Combined listing: `parseMediaFilters` → `hoardingListing`/`shelterListing` → `matchesMediaFilters`; category tabs, grid/map, `SelectAllButton` per category |
 | `/hoardings` | `src/app/(public)/hoardings/page.tsx` | Filters via `searchParams` → `parseHoardingFilters`; grid/map toggle |
 | `/hoardings/[code]` | `src/app/(public)/hoardings/[code]/page.tsx` | Gallery, map, booked windows, nearby sites |
 | `/bus-shelter-advertising` | `src/app/(public)/bus-shelter-advertising/page.tsx` | `parseShelterFilters`; price/availability filtered after the query with `matchesShelterFilters` |
@@ -32,9 +33,19 @@
   `getBookedWindows`, `distanceKm`; `normaliseHoarding` converts numeric strings and sorts photos.
 - `lib/data/shelters.ts` — `listShelters(filters)`, `getShelterByCode` (matches previous codes), `getShelterById`,
   `getShelterFilterOptions`; `normaliseShelter` converts numerics, sorts children, flattens package panel ids.
+  Public pages use `listSheltersOrEmpty(context)` so they still render before the shelter migration runs; it
+  calls `unstable_rethrow` first so Next's dynamic-usage / `notFound` / `redirect` errors are not swallowed
+  (use the same pattern for any other `try/catch` around data loading in a server component).
+- `lib/media.ts` — combined hoarding + shelter listings for `/advertising-media`: `MediaListing`,
+  `parseMediaFilters`, `matchesMediaFilters` (size ranges overlap; unknown price/size fails that filter),
+  `selectable` cart items (available hoarding, or the shelter's available sold-individually panels).
 - `lib/shelters.ts` — pure shelter rules: `effectivePanelStatus`, `publicPanels`, `isPackageAvailable`,
   `summariseShelter`, `shelterCartItems`, labels.
-- `lib/cart.ts` — `syncCartItems`, `enquiryItemIds` (splits the basket for `submit_enquiry`), `cartTotals`.
+- `lib/cart.ts` — `syncCartItems`, `enquiryItemIds` (splits the basket for `submit_enquiry`), `cartTotals`,
+  `addCartItems` and `MAX_ENQUIRY_ITEMS` (50). Cart items carry `status` (incl. `"partial"` for packages) for
+  `AvailabilityBadge`. Client UI: `enquiry-cart.tsx` (provider, `addMany`), `selection-controls.tsx`
+  (`SelectAllButton`, `ClearSelectionButton`), `selection-bar.tsx` (sticky bar in the public layout; the
+  WhatsApp float moves up via `useSelectionBarVisible`).
 - `lib/data/availability.ts` — `listActiveWindows` (booked date ranges per hoarding).
 - `lib/data/settings.ts` — `getSettings()` with `DEFAULT_SETTINGS` fallback.
 - `lib/hoarding-view.ts` — `locationLabel`, `primaryPhoto`, `toCartItem`, `googleMapsUrl`.
