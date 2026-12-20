@@ -57,7 +57,8 @@ async function migrate() {
 
 async function check() {
   const tables = ["profiles", "app_settings", "hoardings", "hoarding_photos", "clients", "enquiries", "enquiry_hoardings",
-    "bookings", "booking_hoardings", "pitch_proposals", "proposal_items"];
+    "bookings", "booking_hoardings", "pitch_proposals", "proposal_items", "bus_shelters", "shelter_panels", "shelter_packages",
+    "shelter_package_panels", "bus_shelter_photos", "enquiry_shelter_items"];
   const { rows } = await client.query(
     `select c.relname, c.relrowsecurity from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where n.nspname = 'public' and c.relkind = 'r' and c.relname = any($1)`, [tables]);
@@ -73,9 +74,14 @@ async function check() {
   if (!bucket.rows.length) ok = false;
   const fns = await client.query(
     `select proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any($1)`,
-    [["submit_enquiry", "create_booking", "hoarding_booked_windows", "sync_hoarding_statuses", "refresh_hoarding_statuses"]]);
-  console.log(`  functions          ${fns.rows.length}/5`);
-  if (fns.rows.length !== 5) ok = false;
+    [["submit_enquiry", "create_booking", "hoarding_booked_windows", "sync_hoarding_statuses", "refresh_hoarding_statuses", "shelter_is_public"]]);
+  console.log(`  functions          ${fns.rows.length}/6`);
+  if (fns.rows.length !== 6) ok = false;
+  const enquiryFns = await client.query("select count(*)::int as n from pg_proc where pronamespace = 'public'::regnamespace and proname = 'submit_enquiry'");
+  if (enquiryFns.rows[0].n !== 1) {
+    console.log(`  submit_enquiry     ${enquiryFns.rows[0].n} versions (expected 1)`);
+    ok = false;
+  }
   const staff = await client.query("select email, role from public.profiles order by created_at");
   console.log(`  staff              ${staff.rows.map((r) => `${r.email} (${r.role ?? "no access"})`).join(", ") || "none yet"}`);
   console.log(ok ? "All checks passed." : "Some checks failed.");
