@@ -37,6 +37,9 @@ yarn-error.log*
 # local render output (npm run sample:proposal)
 /tmp
 
+# database + photo backups (npm run backup) — contain client data
+/backups
+
 # vercel
 .vercel
 

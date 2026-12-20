@@ -35,27 +35,6 @@ export function Button({
   return <button className={buttonClass(variant, size, className)} {...props} />;
 }
 
-/** Plain anchor for file downloads served by route handlers (client-side navigation would break them). */
-export function DownloadLink({
-  href,
-  variant = "outline",
-  size = "md",
-  className,
-  children,
-}: {
-  href: string;
-  variant?: Variant;
-  size?: Size;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <a href={href} download className={buttonClass(variant, size, className)}>
-      {children}
-    </a>
-  );
-}
-
 export function ButtonLink({
   variant = "primary",
   size = "md",

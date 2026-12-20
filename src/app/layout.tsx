@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Oswald } from "next/font/google";
+import { BRAND } from "@/lib/brand";
 import { SITE_URL } from "@/lib/env";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
@@ -10,16 +11,25 @@ const oswald = Oswald({ variable: "--font-oswald", subsets: ["latin"], display: 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Global Ad Solution | Billboard & Hoarding Advertising in Goa",
-    template: "%s | Global Ad Solution",
+    default: `${BRAND.name} | ${BRAND.tagline}`,
+    template: `%s | ${BRAND.name}`,
   },
   description:
-    "Explore premium billboard and hoarding advertising locations across Goa. Check live availability, sizes, prices and photos, and enquire instantly.",
-  keywords: ["billboard advertising Goa", "hoardings Goa", "outdoor advertising Goa", "OOH Goa", "bus stop advertising Goa", "Global Ad Solution"],
+    "Discover premium hoardings, billboards and bus shelter advertising across North and South Goa. Check availability, sizes, prices and photos, and enquire instantly.",
+  keywords: [
+    "outdoor advertising Goa",
+    "hoardings Goa",
+    "billboard advertising Goa",
+    "bus shelter advertising Goa",
+    "bus stop advertising Goa",
+    "airport hoardings Goa",
+    "OOH Goa",
+    BRAND.name,
+  ],
   openGraph: {
     type: "website",
     locale: "en_IN",
-    siteName: "Global Ad Solution",
+    siteName: BRAND.name,
   },
 };
 

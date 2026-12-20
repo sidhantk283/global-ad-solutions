@@ -1,7 +1,8 @@
-# Global Ad Solution — Hoarding Inventory, CRM & Pitch Platform
+# GoanAds — Goa's Premium Outdoor Advertising Network
 
-Public billboard catalogue for Goa plus a private admin for inventory, clients, enquiries, bookings and
-client-ready pitch proposals (PDF + PowerPoint).
+GoanAds is the trading name of Global Ad Solution. Public catalogue of hoardings (and, from Stage 3, bus
+shelters) across Goa plus a private admin for inventory, clients, enquiries, bookings and client-ready
+media plans (PDF + PowerPoint).
 
 **Stack:** Next.js 16 (App Router, TypeScript) · Tailwind CSS 4 · Supabase (Postgres, Auth, Storage, RLS) ·
 Leaflet + OpenStreetMap · React-PDF · PptxGenJS · Vercel.
@@ -37,6 +38,7 @@ Useful scripts:
 | `npm run build` | Production build |
 | `npm run test:db` | Runs the SQL migration in an in-memory Postgres (PGlite) and tests RLS, codes, overlap guard, enquiries and proposals |
 | `npm run sample:proposal` | Renders `tmp/sample-proposal.pdf` and `.pptx` from mock data (needs internet for photos/map tiles) — use it to preview template changes |
+| `npm run backup` | Read-only backup of every database table (JSON) and all stored photos to `backups/<date-time>/` (needs `SUPABASE_DB_URL`). Run it weekly and before every migration; keep the folder private — it contains client data |
 
 ---
 
@@ -107,6 +109,8 @@ Then open **Admin → Settings** and fill in company name, phone, WhatsApp numbe
 5. In Supabase → *Authentication → URL Configuration* set **Site URL** to the same domain.
 
 PDF/PPTX generation runs in a serverless function (up to 60 s), which fits in the Vercel free tier.
+`vercel.json` pins functions to `bom1` (Mumbai) so they sit next to the Supabase database — change it if your
+Supabase project is in another region.
 
 ---
 

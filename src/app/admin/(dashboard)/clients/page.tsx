@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Download, Plus } from "lucide-react";
 import { Tag } from "@/components/ui/badges";
-import { ButtonLink, DownloadLink, buttonClass } from "@/components/ui/button";
+import { ButtonLink, buttonClass } from "@/components/ui/button";
+import { DownloadLink } from "@/components/ui/download-link";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { requireStaff } from "@/lib/auth";
 import { formatDate } from "@/lib/format";

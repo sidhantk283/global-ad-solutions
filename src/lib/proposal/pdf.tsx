@@ -1,5 +1,6 @@
 import "server-only";
 import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { BRAND } from "@/lib/brand";
 import { formatDate, formatDateRange, formatINRPlain, formatNumber } from "@/lib/format";
 import { locationLabel } from "@/lib/hoarding-view";
 import type { ImageAsset } from "./assets";
@@ -130,7 +131,7 @@ export function ProposalPdf({ p }: { p: PreparedProposal }) {
             ) : (
               <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 16 }}>{settings.company_name}</Text>
             )}
-            <Text style={{ ...s.eyebrow, marginTop: 8 }}>Hoardings · Bus stops · Outdoor media · Goa</Text>
+            <Text style={{ ...s.eyebrow, marginTop: 8 }}>{BRAND.services} · Goa</Text>
           </View>
           <View>
             <Text style={s.eyebrow}>Campaign proposal</Text>

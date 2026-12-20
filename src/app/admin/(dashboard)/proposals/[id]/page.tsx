@@ -5,7 +5,8 @@ import { CalendarPlus, Copy, FileDown, Pencil, Presentation, Send, ThumbsDown, T
 import { ActionButton } from "@/components/admin/action-button";
 import { PhotoPlaceholder } from "@/components/public/hoarding-card";
 import { HoardingStatusBadge, ProposalStatusBadge } from "@/components/ui/badges";
-import { ButtonLink, DownloadLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
+import { DownloadLink } from "@/components/ui/download-link";
 import { DetailRow, PageHeader } from "@/components/ui/misc";
 import { requireStaff } from "@/lib/auth";
 import { formatDate, formatDateRange, formatINR, formatNumber, formatSize } from "@/lib/format";

@@ -1,5 +1,6 @@
 import "server-only";
 import PptxGenJS from "pptxgenjs";
+import { BRAND } from "@/lib/brand";
 import { formatDate, formatDateRange, formatINR, formatNumber } from "@/lib/format";
 import { locationLabel } from "@/lib/hoarding-view";
 import { toDataUri, type ImageAsset } from "./assets";
@@ -89,7 +90,7 @@ export async function renderProposalPptx(p: PreparedProposal): Promise<Buffer> {
   } else {
     cover.addText(settings.company_name, { x: 0.7, y: 0.6, w: 6, h: 0.5, fontFace: SERIF, fontSize: 20, color: "FFFFFF", bold: true });
   }
-  eyebrow(cover, "Hoardings · Bus stops · Outdoor media · Goa", 0.7, 1.45);
+  eyebrow(cover, `${BRAND.services} · Goa`, 0.7, 1.45);
   eyebrow(cover, "Campaign proposal", 0.7, 2.6);
   cover.addText(proposal.title, { x: 0.7, y: 2.95, w: 5.9, h: 1.7, fontFace: SERIF, fontSize: 32, bold: true, color: "FFFFFF", valign: "top" });
   cover.addShape("rect", { x: 0.7, y: 4.75, w: 0.7, h: 0.04, fill: { color: GOLD } });

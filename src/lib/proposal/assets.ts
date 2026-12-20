@@ -1,4 +1,5 @@
 import "server-only";
+import { SITE_URL } from "@/lib/env";
 
 export interface ImageAsset {
   data: Buffer;
@@ -7,7 +8,8 @@ export interface ImageAsset {
   height: number;
 }
 
-const USER_AGENT = "GlobalAdSolutions-Proposals/1.0";
+// OpenStreetMap's tile policy requires an identifying User-Agent with a contact URL.
+const USER_AGENT = `GoanAds-MediaPlans/1.0 (+${SITE_URL})`;
 
 /** Reads pixel dimensions from PNG/JPEG headers (no extra dependency). */
 export function imageDimensions(buf: Buffer): { format: "jpg" | "png"; width: number; height: number } | null {

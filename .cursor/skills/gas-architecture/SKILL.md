@@ -85,7 +85,12 @@ Inventory changes must call `revalidateInventory(code)` (hoardings/actions.ts) s
   `src/app/globals.css`; headings use `font-display` (Oswald). Utility classes: `.input`, `.label`, `.card`,
   `.eyebrow`, `.container-page`, `.table-base`.
 - Icons: `lucide-react`. Money: `formatINR` (UI) / `formatINRPlain` (exports). Dates: ISO `YYYY-MM-DD` strings.
-- Links to file downloads (`/api/...`) must use `DownloadLink`, not `<a>` (ESLint `no-html-link-for-pages`).
+- Links to file downloads (`/api/...`) must use `DownloadLink` from `components/ui/download-link.tsx`, not `<a>`.
+  It fetches the file, rejects JSON/HTML error responses and shows the message instead of saving a broken file.
+  Download routes must return errors as JSON `{ error }` and use `attachmentDisposition()` from `lib/download.ts`.
+- Brand name, legal name, tagline and slogan live in `lib/brand.ts` (`BRAND`); GoanAds is the trading name of
+  Global Ad Solution (the legal name goes on quotations/invoices).
+- Vercel functions run in `bom1` (Mumbai, `vercel.json`) next to the Supabase project (`ap-south-1`).
 - Maps: Leaflet + OSM via `components/map/*`; pins coloured by `STATUS_META` in `src/lib/status.ts`.
 - Never hardcode inventory, prices or contact details — read hoardings from the DB and contact/WhatsApp/GST from
   `getSettings()`.

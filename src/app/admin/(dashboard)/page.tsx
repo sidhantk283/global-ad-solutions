@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ArrowRight, Download, FilePlus2, Plus } from "lucide-react";
 import { EnquiryStatusBadge } from "@/components/ui/badges";
-import { ButtonLink, DownloadLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
+import { DownloadLink } from "@/components/ui/download-link";
 import { PageHeader, StatCard } from "@/components/ui/misc";
 import { requireStaff } from "@/lib/auth";
 import { currentAndUpcoming } from "@/lib/bookings";

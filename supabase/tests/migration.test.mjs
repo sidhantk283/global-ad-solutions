@@ -133,4 +133,20 @@ await expectFail("settings update by non-admin blocked", async () => {
 const del = await as("authenticated", ADMIN, `delete from public.hoardings where id = $1 returning id`, [h1.rows[0].id]).catch((e) => e);
 ok(`deleting hoarding with bookings is blocked: ${del instanceof Error ? del.message.slice(0, 60) : "NOT BLOCKED"}`);
 
+// 0003 GoanAds brand: settings renamed, re-running keeps admin edits, districts normalised
+const BRAND_SQL = join(target, "0003_goanads_brand.sql");
+if (statSync(target).isDirectory()) {
+  const s1 = await db.query(`select company_name, tagline from public.app_settings where id = 1`);
+  if (s1.rows[0].company_name !== "GoanAds") throw new Error(`company_name is ${s1.rows[0].company_name}`);
+  ok("settings rebranded to GoanAds");
+  await db.exec(`update public.app_settings set company_name = 'GoanAds Media' where id = 1`);
+  await db.exec(`insert into public.hoardings (code, name, district, width_ft, height_ft, monthly_price) values ('LOW-1', 'x', 'north goa', 1, 1, 1), ('LOW-2', 'y', ' SOUTH GOA', 1, 1, 1), ('LOW-3', 'z', 'Bardez', 1, 1, 1)`);
+  await db.exec(readFileSync(BRAND_SQL, "utf8"));
+  const s2 = await db.query(`select company_name from public.app_settings where id = 1`);
+  if (s2.rows[0].company_name !== "GoanAds Media") throw new Error("re-running 0003 overwrote an admin edit");
+  const d = await db.query(`select code, district from public.hoardings where code like 'LOW-%' order by code`);
+  if (d.rows.map((r) => r.district).join("|") !== "North Goa|South Goa|Bardez") throw new Error(`districts: ${JSON.stringify(d.rows)}`);
+  ok("0003 is re-runnable, keeps admin edits and normalises districts");
+}
+
 console.log(process.exitCode ? "\nSOME CHECKS FAILED" : "\nALL CHECKS PASSED");

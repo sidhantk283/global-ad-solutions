@@ -5,6 +5,7 @@ import { EnquiryStatusBadge, HoardingStatusBadge } from "@/components/ui/badges"
 import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { Alert, DetailRow, PageHeader } from "@/components/ui/misc";
 import { requireStaff } from "@/lib/auth";
+import { BRAND } from "@/lib/brand";
 import { formatDate, formatDateRange, formatINR, formatSize } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Enquiry, Hoarding } from "@/lib/types";
@@ -57,7 +58,7 @@ export default async function EnquiryDetailPage({ params }: PageProps<"/admin/en
         description={`Received ${formatDate(enquiry.created_at)} via ${enquiry.source}`}
         actions={
           <>
-            <a href={whatsappLink(waNumber, `Hello ${enquiry.contact_name}, thank you for your enquiry ${enquiry.code} with Global Ad Solution.`)} target="_blank" rel="noopener noreferrer" className={buttonClass("outline")}>
+            <a href={whatsappLink(waNumber, `Hello ${enquiry.contact_name}, thank you for your enquiry ${enquiry.code} with ${BRAND.name}.`)} target="_blank" rel="noopener noreferrer" className={buttonClass("outline")}>
               <MessageCircle className="size-4" /> WhatsApp client
             </a>
             {session.canEdit && enquiry.clients ? (

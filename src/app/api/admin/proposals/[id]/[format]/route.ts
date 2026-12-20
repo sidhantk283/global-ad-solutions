@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getStaffSession } from "@/lib/auth";
+import { attachmentDisposition, hasFileSignature } from "@/lib/download";
 import { slugifyFilename } from "@/lib/format";
 import { loadProposalBundle } from "@/lib/proposal/data";
 import { renderProposalPdf } from "@/lib/proposal/pdf";
@@ -20,22 +21,41 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/admin/proposals
   const session = await getStaffSession();
   if (!session) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
 
-  const bundle = await loadProposalBundle(id);
-  if (!bundle) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
+  const started = Date.now();
+  let stage = "load";
   try {
+    const bundle = await loadProposalBundle(id);
+    if (!bundle) return NextResponse.json({ error: "Proposal not found" }, { status: 404 });
+
+    stage = "prepare";
     const prepared = await prepareProposal(bundle);
-    const buffer = format === "pdf" ? await renderProposalPdf(prepared) : await renderProposalPptx(prepared);
+    const preparedAt = Date.now();
+
+    stage = "render";
+    const buffer = new Uint8Array(format === "pdf" ? await renderProposalPdf(prepared) : await renderProposalPptx(prepared));
+    if (!hasFileSignature(buffer, format)) throw new Error(`Rendered ${format} is empty or invalid (${buffer.length} bytes)`);
+
+    console.info(
+      `proposal ${format} ok`,
+      JSON.stringify({ id, sites: bundle.sites.length, bytes: buffer.length, prepareMs: preparedAt - started, renderMs: Date.now() - preparedAt }),
+    );
     const filename = `${slugifyFilename(`${bundle.proposal.code}-v${bundle.proposal.version}-${bundle.client.company}`)}.${format}`;
-    return new NextResponse(new Uint8Array(buffer), {
+    return new NextResponse(buffer, {
       headers: {
         "Content-Type": TYPES[format],
-        "Content-Disposition": `attachment; filename="${filename}"`,
-        "Cache-Control": "no-store",
+        "Content-Disposition": attachmentDisposition(filename),
+        "Content-Length": String(buffer.length),
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (err) {
-    console.error(`proposal ${format} export failed`, err);
-    return NextResponse.json({ error: "Could not generate the file. Please try again." }, { status: 500 });
+    const ref = crypto.randomUUID().slice(0, 8);
+    console.error(`proposal ${format} export failed`, JSON.stringify({ ref, id, stage, ms: Date.now() - started }), err);
+    const detail = (err instanceof Error ? err.message : String(err)).slice(0, 200);
+    return NextResponse.json(
+      { error: `Could not generate the ${format.toUpperCase()} (${stage} step failed: ${detail}). Reference ${ref}.`, ref },
+      { status: 500 },
+    );
   }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { MessageCircle } from "lucide-react";
+import { BRAND } from "@/lib/brand";
 import { buildEnquiryMessage, whatsappLink } from "@/lib/whatsapp";
 import { useEnquiryCart } from "./enquiry-cart";
 
@@ -13,7 +14,7 @@ export function WhatsAppFloat({ number }: { number: string }) {
       ? buildEnquiryMessage({
           sites: items.map((i) => ({ ...i, location: i.location })),
         })
-      : "Hello Global Ad Solution, I'd like to know more about your hoarding availability in Goa.";
+      : `Hello ${BRAND.name}, I'd like to know more about your outdoor advertising availability in Goa.`;
 
   return (
     <a

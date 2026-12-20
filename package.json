@@ -13,6 +13,7 @@
     "db:migrate": "node scripts/db.mjs migrate",
     "db:check": "node scripts/db.mjs check",
     "db:admin": "node scripts/db.mjs admin",
+    "backup": "node scripts/backup.mjs",
     "test:db": "node supabase/tests/migration.test.mjs supabase/migrations",
     "sample:proposal": "tsx --require ./scripts/stub-server-only.cjs scripts/render-sample-proposal.tsx"
   },

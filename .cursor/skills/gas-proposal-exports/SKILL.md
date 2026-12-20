@@ -17,6 +17,11 @@ GET /api/admin/proposals/[id]/[pdf|pptx]       (route.ts — getStaffSession or 
 
 Both renderers take the same `PreparedProposal`, so content changes usually need editing **both** files.
 
+The route wraps load/prepare/render in one `try`, checks the output signature (`hasFileSignature`: `%PDF-` / ZIP)
+before sending, and on failure logs `proposal <format> export failed {ref, id, stage}` and returns JSON
+`{ error, ref }` (status 500). Successful exports log `prepareMs`/`renderMs`. Vercel Hobby keeps runtime logs ~1 h:
+`npx vercel logs --query 'requestPath:"/api/admin/proposals*"'`.
+
 | Section | PDF (`<Page>` in `ProposalPdf`) | PPTX (`pptx.addSlide()`) |
 | --- | --- | --- |
 | Cover | black page + cover photo | `cover` slide |

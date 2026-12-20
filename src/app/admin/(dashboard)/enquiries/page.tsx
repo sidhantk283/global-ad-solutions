@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { clsx } from "clsx";
 import { EnquiryStatusBadge } from "@/components/ui/badges";
-import { DownloadLink } from "@/components/ui/button";
+import { DownloadLink } from "@/components/ui/download-link";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { requireStaff } from "@/lib/auth";
 import { formatDate, formatDateRange, formatINR } from "@/lib/format";

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getStaffSession } from "@/lib/auth";
 import { toCsv } from "@/lib/csv";
+import { attachmentDisposition } from "@/lib/download";
 import { todayISO } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -58,13 +59,19 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/admin/export/[t
   const session = await getStaffSession();
   if (!session) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
 
-  const supabase = await createClient();
-  const { headers, rows } = await exporter(supabase);
-  return new NextResponse(toCsv(headers, rows), {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="gas-${type}-${todayISO()}.csv"`,
-      "Cache-Control": "no-store",
-    },
-  });
+  try {
+    const supabase = await createClient();
+    const { headers, rows } = await exporter(supabase);
+    return new NextResponse(toCsv(headers, rows), {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": attachmentDisposition(`goanads-${type}-${todayISO()}.csv`),
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  } catch (err) {
+    console.error(`csv export ${type} failed`, err);
+    return NextResponse.json({ error: "Could not export the data. Please try again." }, { status: 500 });
+  }
 }

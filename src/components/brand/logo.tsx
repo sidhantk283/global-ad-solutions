@@ -6,7 +6,7 @@ import { BRAND } from "@/lib/brand";
 const BRAND_NAME = BRAND.name;
 
 const LOGO_WIDTH = 800;
-const LOGO_HEIGHT = 252;
+const LOGO_HEIGHT = 227;
 
 /** Wordmark image. `light` = rendered on a dark background (white lettering). */
 export function LogoImage({ light = false, className, priority }: { light?: boolean; className?: string; priority?: boolean }) {
@@ -17,7 +17,8 @@ export function LogoImage({ light = false, className, priority }: { light?: bool
       width={LOGO_WIDTH}
       height={LOGO_HEIGHT}
       priority={priority}
-      className={clsx("h-10 w-auto", className)}
+      sizes="280px"
+      className={clsx("w-auto max-w-full object-contain object-left", className ?? "h-10")}
     />
   );
 }

@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 import { formatDateRange, formatINR, formatSize } from "@/lib/format";
 
 export interface WhatsAppSite {
@@ -23,7 +24,7 @@ export function buildEnquiryMessage(opts: {
   startDate?: string | null;
   endDate?: string | null;
 }) {
-  const lines = ["Hello Global Ad Solution, I'd like to enquire about these hoardings:"];
+  const lines = [`Hello ${BRAND.name}, I'd like to enquire about these hoardings:`];
   if (opts.enquiryCode) lines.push(`Enquiry ID: ${opts.enquiryCode}`);
   if (opts.clientName) lines.push(`Name: ${opts.clientName}`);
   if (opts.company) lines.push(`Company: ${opts.company}`);

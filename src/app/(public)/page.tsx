@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, BadgeCheck, CalendarCheck, Eye, Mail, MapPin, MessageCircle, Phone, Ruler, UserRound } from "lucide-react";
 import { HoardingCard } from "@/components/public/hoarding-card";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
+import { BRAND } from "@/lib/brand";
 import { listHoardings } from "@/lib/data/hoardings";
 import { getSettings } from "@/lib/data/settings";
 import { SITE_URL } from "@/lib/env";
@@ -50,12 +51,12 @@ export default async function HomePage() {
         <div aria-hidden className="pointer-events-none absolute top-0 left-0 h-24 w-40 origin-top-left -translate-x-12 -translate-y-8 rotate-[-38deg] bg-gold-500" />
         <div className="container-page py-24 sm:py-32 lg:py-40">
           <div className="max-w-2xl animate-fade-up">
-            <p className="eyebrow text-gold-500">Outdoor advertising · Goa, India</p>
+            <p className="eyebrow text-gold-500">{BRAND.tagline}</p>
             <h1 className="mt-5 font-display text-4xl leading-tight font-semibold text-white sm:text-6xl">
-              Find the Perfect Advertising Location Across Goa.
+              Discover Prime Locations. Build Brand Visibility.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-navy-100">
-              Explore premium billboard opportunities at strategic locations across Goa.
+              Premium hoardings, billboards and bus shelter advertising across North and South Goa — advertise with confidence.
             </p>
             <div className="mt-10 flex flex-wrap gap-3">
               <ButtonLink href="/hoardings" variant="gold" size="lg">
@@ -78,6 +79,31 @@ export default async function HomePage() {
               </div>
             ))}
           </dl>
+        </div>
+      </section>
+
+      <section id="about" className="container-page pt-20">
+        <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
+          <div>
+            <p className="eyebrow">About {BRAND.name}</p>
+            <h2 className="mt-2 font-display text-3xl font-semibold sm:text-4xl">Your destination for premium outdoor advertising in Goa</h2>
+          </div>
+          <div className="space-y-4 text-navy-600">
+            <p>
+              We bring together quality hoardings, billboards, bus shelters and prime advertising locations in one platform, helping
+              businesses find the right visibility for their brands.
+            </p>
+            <p>
+              From high-traffic highways and prominent city locations to strategic airport routes, commercial destinations and bus
+              shelter advertising spaces, {BRAND.name} makes discovering outdoor advertising across North and South Goa simple,
+              convenient and professional.
+            </p>
+            <p>
+              We focus on quality locations, transparent information, professionally managed advertising spaces and valid permissions
+              for every listing, verified by our team.
+            </p>
+            <p className="font-display text-lg font-medium text-navy-900">{BRAND.slogan}</p>
+          </div>
         </div>
       </section>
 
@@ -134,7 +160,7 @@ export default async function HomePage() {
               <ButtonLink href="/enquiry" variant="primary">Send an enquiry</ButtonLink>
               {settings.whatsapp_number ? (
                 <a
-                  href={whatsappLink(settings.whatsapp_number, "Hello Global Ad Solution, I'd like to discuss a billboard campaign in Goa.")}
+                  href={whatsappLink(settings.whatsapp_number, `Hello ${BRAND.name}, I'd like to discuss an outdoor advertising campaign in Goa.`)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={buttonClass("outline")}
