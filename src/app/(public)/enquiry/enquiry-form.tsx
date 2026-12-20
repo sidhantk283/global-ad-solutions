@@ -9,6 +9,7 @@ import { PhotoPlaceholder } from "@/components/public/hoarding-card";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
 import { Alert, Field } from "@/components/ui/misc";
 import { formatDateRange, formatINR, formatNumber, formatSize, todayISO } from "@/lib/format";
+import { cartTotals, enquiryItemIds, isShelterItem } from "@/lib/cart";
 import { campaignMonths } from "@/lib/pricing";
 import { firstInvalidField } from "@/lib/validation";
 import { buildEnquiryMessage, whatsappLink } from "@/lib/whatsapp";
@@ -51,7 +52,8 @@ export function EnquiryForm({
     });
   }
 
-  const monthlyTotal = items.reduce((s, i) => s + i.monthlyRate, 0);
+  const totals = cartTotals(items);
+  const monthlyTotal = totals.monthly;
   const months = dates.start && dates.end && dates.end >= dates.start ? campaignMonths(dates.start, dates.end) : null;
 
   if (success) {
@@ -70,7 +72,8 @@ export function EnquiryForm({
               <MessageCircle className="size-4" /> Continue on WhatsApp
             </a>
           ) : null}
-          <ButtonLink href="/hoardings" variant="outline">Browse more hoardings</ButtonLink>
+          <ButtonLink href="/hoardings" variant="outline">Browse hoardings</ButtonLink>
+          <ButtonLink href="/bus-shelter-advertising" variant="outline">Browse bus shelters</ButtonLink>
         </div>
       </div>
     );
@@ -89,7 +92,7 @@ export function EnquiryForm({
       budget: String(fd.get("budget") ?? ""),
       requirements: String(fd.get("requirements") ?? ""),
       website: String(fd.get("website") ?? ""),
-      hoarding_ids: items.map((i) => i.id),
+      ...enquiryItemIds(items),
     };
 
     startTransition(async () => {
@@ -172,12 +175,13 @@ export function EnquiryForm({
 
       <div className="lg:sticky lg:top-24 lg:self-start">
         <div ref={selectedRef} className="card p-6">
-          <h2 className="font-display text-xl font-semibold">Selected hoardings ({items.length})</h2>
+          <h2 className="font-display text-xl font-semibold">Selected advertising ({items.length})</h2>
           {errors.hoarding_ids ? <p className="mt-2 text-sm text-rose-600">{errors.hoarding_ids}</p> : null}
           {items.length === 0 ? (
             <div className="mt-6 text-sm text-navy-500">
-              No hoardings selected yet.{" "}
-              <Link href="/hoardings" className="font-semibold text-navy-900 underline">Browse inventory</Link> and use “Add to enquiry”.
+              Nothing selected yet. Browse{" "}
+              <Link href="/hoardings" className="font-semibold text-navy-900 underline">hoardings</Link> or{" "}
+              <Link href="/bus-shelter-advertising" className="font-semibold text-navy-900 underline">bus shelters</Link> and use “Add to enquiry”.
             </div>
           ) : (
             <ul className="mt-5 divide-y divide-navy-50">
@@ -187,10 +191,18 @@ export function EnquiryForm({
                     {i.photo ? <Image src={i.photo} alt={i.name} fill sizes="64px" className="object-cover" /> : <PhotoPlaceholder label={i.code} />}
                   </div>
                   <div className="min-w-0 flex-1 text-sm">
-                    <p className="text-[11px] font-semibold text-gold-700">{i.code}</p>
+                    <p className="text-[11px] font-semibold text-gold-700">
+                      {i.code} <span className="font-normal text-navy-400">· {isShelterItem(i) ? "Bus shelter" : "Hoarding"}</span>
+                    </p>
                     <p className="truncate font-semibold">{i.name}</p>
-                    <p className="text-xs text-navy-500">{i.location} · {formatSize(i.width_ft, i.height_ft)} · {formatNumber(i.area_sqft)} sq.ft</p>
-                    <p className="text-xs font-semibold text-navy-800">{formatINR(i.monthlyRate)}/month</p>
+                    {i.format ? <p className="text-xs font-medium text-navy-700">{i.format}</p> : null}
+                    <p className="text-xs text-navy-500">
+                      {[i.location, i.width_ft > 0 ? formatSize(i.width_ft, i.height_ft) : "", `${formatNumber(i.area_sqft)} sq.ft`].filter(Boolean).join(" · ")}
+                    </p>
+                    <p className="text-xs font-semibold text-navy-800">
+                      {formatINR(i.monthlyRate)}/month
+                      {i.oneTimeCharges ? <span className="font-normal text-navy-500"> + {formatINR(i.oneTimeCharges)} one-time</span> : null}
+                    </p>
                   </div>
                   <button type="button" onClick={() => remove(i.id)} className="self-start p-1 text-navy-300 hover:text-rose-600" aria-label={`Remove ${i.code}`}>
                     <Trash2 className="size-4" />
@@ -201,14 +213,25 @@ export function EnquiryForm({
           )}
           {items.length > 0 ? (
             <div className="mt-4 space-y-1 rounded-xl bg-navy-50 p-4 text-sm">
+              {totals.hoardingCount && totals.shelterCount ? (
+                <>
+                  <div className="flex justify-between"><span className="text-navy-500">Hoardings ({totals.hoardingCount})</span><span>{formatINR(totals.hoardingsMonthly)}/month</span></div>
+                  <div className="flex justify-between"><span className="text-navy-500">Bus shelters ({totals.shelterCount})</span><span>{formatINR(totals.sheltersMonthly)}/month</span></div>
+                </>
+              ) : null}
               <div className="flex justify-between"><span className="text-navy-500">Combined monthly rate</span><span className="font-semibold">{formatINR(monthlyTotal)}</span></div>
+              {totals.oneTime ? (
+                <div className="flex justify-between"><span className="text-navy-500">One-time installation & printing</span><span>{formatINR(totals.oneTime)}</span></div>
+              ) : null}
               {months ? (
                 <>
                   <div className="flex justify-between"><span className="text-navy-500">Campaign</span><span>{formatDateRange(dates.start, dates.end)}</span></div>
                   <div className="flex justify-between"><span className="text-navy-500">Estimated rental</span><span className="font-semibold">{formatINR(monthlyTotal * months)}</span></div>
                 </>
               ) : null}
-              <p className="pt-1 text-xs text-navy-400">Excludes {gstPercent}% GST, printing and mounting. Final quote shared by our team.</p>
+              <p className="pt-1 text-xs text-navy-400">
+                Excludes {gstPercent}% GST{totals.hoardingCount ? " and hoarding printing & mounting" : ""}. Final quote shared by our team.
+              </p>
             </div>
           ) : null}
           <Button type="submit" variant="gold" size="lg" className="mt-6 w-full" disabled={pending || items.length === 0}>

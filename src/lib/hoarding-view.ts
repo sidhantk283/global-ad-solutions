@@ -14,6 +14,7 @@ export function primaryPhoto(h: Pick<HoardingWithPhotos, "hoarding_photos">) {
 export function toCartItem(h: HoardingWithPhotos, settings: AppSettings): CartItem {
   return {
     id: h.id,
+    kind: "hoarding",
     code: h.code,
     name: h.name,
     location: locationLabel(h),

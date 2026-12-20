@@ -12,6 +12,7 @@ import { CartLink } from "./cart-button";
 const NAV = [
   { href: "/", label: "Home" },
   { href: "/hoardings", label: "Hoardings" },
+  { href: "/bus-shelter-advertising", label: "Bus shelters" },
   { href: "/hoardings?view=map", label: "Map" },
   { href: "/#why-us", label: "Why us" },
   { href: "/#contact", label: "Contact" },

@@ -3,15 +3,25 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { syncCartItems } from "@/lib/cart";
 
+export type CartItemKind = "hoarding" | "shelter_panel" | "shelter_package";
+
 export interface CartItem {
+  /** Hoarding, shelter panel or shelter package id. */
   id: string;
+  /** Missing on baskets saved before bus shelters existed, which only held hoardings. */
+  kind?: CartItemKind;
   code: string;
   name: string;
+  /** Shelter panel or package name, e.g. "Front panel" or "Full shelter branding". */
+  format?: string;
   location: string;
+  /** 0 for packages, which span several panels. */
   width_ft: number;
   height_ft: number;
   area_sqft: number;
   monthlyRate: number;
+  /** Installation + printing, charged once. */
+  oneTimeCharges?: number;
   photo?: string;
 }
 

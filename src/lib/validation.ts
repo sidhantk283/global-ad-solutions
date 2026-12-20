@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { CLIENT_TAGS, DISTRICTS, HOARDING_STATUSES, PERMISSION_STATUSES } from "@/lib/types";
+import {
+  CLIENT_TAGS,
+  DISTRICTS,
+  HOARDING_STATUSES,
+  PACKAGE_KINDS,
+  PANEL_FACES,
+  PERMISSION_STATUSES,
+  SHELTER_STATUSES,
+} from "@/lib/types";
 
 const optionalDate = z
   .string()
@@ -30,12 +38,22 @@ export const enquirySchema = z
     end_date: optionalDate,
     budget: optionalNumber,
     requirements: z.string().trim().max(4000).default(""),
-    hoarding_ids: z.array(z.uuid()).min(1, "Select at least one hoarding").max(50),
+    hoarding_ids: z.array(z.uuid()).max(50).default([]),
+    panel_ids: z.array(z.uuid()).max(50).default([]),
+    package_ids: z.array(z.uuid()).max(50).default([]),
     website: z.string().max(0).optional(), // honeypot
   })
   .refine((d) => !d.start_date || !d.end_date || d.end_date >= d.start_date, {
     message: "End date must be after start date",
     path: ["end_date"],
+  })
+  .refine((d) => d.hoarding_ids.length + d.panel_ids.length + d.package_ids.length > 0, {
+    message: "Select at least one advertising space",
+    path: ["hoarding_ids"],
+  })
+  .refine((d) => d.hoarding_ids.length + d.panel_ids.length + d.package_ids.length <= 50, {
+    message: "Select at most 50 advertising spaces",
+    path: ["hoarding_ids"],
   });
 
 export type EnquiryInput = z.input<typeof enquirySchema>;
@@ -72,6 +90,64 @@ export const hoardingSchema = z.object({
   status: z.enum(HOARDING_STATUSES),
   is_featured: z.boolean().default(false),
   is_published: z.boolean().default(true),
+});
+
+const permissionFields = {
+  permission_status: z.enum(PERMISSION_STATUSES).default("not_recorded"),
+  permission_number: z.string().trim().max(100).default(""),
+  permission_expiry: optionalDate.optional().transform((v) => v ?? null),
+};
+
+const optionalCharge = optionalNumber.optional().transform((v) => v || null);
+
+export const busShelterSchema = z.object({
+  code: z.string().trim().max(30).regex(/^[A-Za-z0-9-]*$/, "Use letters, numbers and dashes only").default(""),
+  name: z.string().trim().min(2, "Bus stop name is required").max(200),
+  description: z.string().trim().max(4000).default(""),
+  city: z.string().trim().max(100).default("Goa"),
+  district: z.enum(DISTRICTS, "Select North Goa or South Goa"),
+  area: z.string().trim().max(100).default(""),
+  road: z.string().trim().max(200).default(""),
+  address: z.string().trim().max(500).default(""),
+  landmarks: z.string().trim().max(2000).default(""),
+  route_info: z.string().trim().max(1000).default(""),
+  facing: z.string().trim().max(200).default(""),
+  visibility_notes: z.string().trim().max(2000).default(""),
+  lat: optionalNumber.refine((v) => v === null || (v >= -90 && v <= 90), "Latitude must be between -90 and 90"),
+  lng: optionalNumber.refine((v) => v === null || (v >= -180 && v <= 180), "Longitude must be between -180 and 180"),
+  maps_url: z.url("Enter a valid URL").or(z.literal("")).transform((v) => v || null),
+  illumination: z.string().trim().max(50).default("Non-lit"),
+  lighting_timings: z.string().trim().max(100).default(""),
+  other_charges: optionalCharge,
+  other_charges_note: z.string().trim().max(200).default(""),
+  additional_notes: z.string().trim().max(2000).default(""),
+  ...permissionFields,
+  status: z.enum(SHELTER_STATUSES),
+  is_featured: z.boolean().default(false),
+  is_published: z.boolean().default(true),
+}).refine((d) => (d.lat === null) === (d.lng === null), { message: "Enter both latitude and longitude, or neither", path: ["lng"] });
+
+export const shelterPanelSchema = z.object({
+  face: z.enum(PANEL_FACES),
+  label: z.string().trim().max(60).default(""),
+  width_ft: z.coerce.number().positive("Width must be greater than 0"),
+  height_ft: z.coerce.number().positive("Height must be greater than 0"),
+  backlit: z.boolean().default(false),
+  monthly_price: z.coerce.number().min(0, "Price must be 0 or more"),
+  installation_charge: optionalCharge,
+  printing_charge: optionalCharge,
+  sold_individually: z.boolean().default(true),
+  status: z.enum(HOARDING_STATUSES),
+});
+
+export const shelterPackageSchema = z.object({
+  name: z.string().trim().min(2, "Package name is required").max(120),
+  kind: z.enum(PACKAGE_KINDS),
+  description: z.string().trim().max(1000).default(""),
+  monthly_price: z.coerce.number().min(0, "Price must be 0 or more"),
+  installation_charge: optionalCharge,
+  printing_charge: optionalCharge,
+  panel_ids: z.array(z.uuid()).min(2, "A package needs at least two panels"),
 });
 
 export const clientSchema = z.object({

@@ -26,6 +26,8 @@ export async function submitEnquiry(input: EnquiryInput): Promise<SubmitEnquiryR
     p_budget: d.budget,
     p_requirements: d.requirements,
     p_hoarding_ids: d.hoarding_ids,
+    p_panel_ids: d.panel_ids,
+    p_package_ids: d.package_ids,
   });
 
   if (error) {

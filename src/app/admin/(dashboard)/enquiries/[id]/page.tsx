@@ -8,7 +8,7 @@ import { requireStaff } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { formatDate, formatDateRange, formatINR, formatSize } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import type { Enquiry, Hoarding } from "@/lib/types";
+import type { Enquiry, Hoarding, HoardingStatus } from "@/lib/types";
 import { whatsappLink } from "@/lib/whatsapp";
 import { EnquiryControls } from "./enquiry-controls";
 
@@ -21,7 +21,9 @@ export default async function EnquiryDetailPage({ params }: PageProps<"/admin/en
 
   const { data } = await supabase
     .from("enquiries")
-    .select("*, clients(id, company), enquiry_hoardings(monthly_rate, hoardings(*))")
+    .select(
+      "*, clients(id, company), enquiry_hoardings(monthly_rate, hoardings(*)), enquiry_shelter_items(id, label, monthly_rate, one_time_charges, panel_id, package_id, bus_shelters(id, code, name), shelter_panels(status, width_ft, height_ft), shelter_packages(name))",
+    )
     .eq("id", id)
     .maybeSingle();
   if (!data) notFound();
@@ -29,7 +31,19 @@ export default async function EnquiryDetailPage({ params }: PageProps<"/admin/en
   const enquiry = data as Enquiry & {
     clients: { id: string; company: string } | null;
     enquiry_hoardings: { monthly_rate: number; hoardings: Hoarding }[];
+    enquiry_shelter_items: {
+      id: string;
+      label: string;
+      monthly_rate: number;
+      one_time_charges: number | null;
+      panel_id: string | null;
+      package_id: string | null;
+      bus_shelters: { id: string; code: string; name: string } | null;
+      shelter_panels: { status: HoardingStatus; width_ft: number; height_ft: number } | null;
+      shelter_packages: { name: string } | null;
+    }[];
   };
+  const shelterItems = enquiry.enquiry_shelter_items ?? [];
   const hoardingIds = enquiry.enquiry_hoardings.map((e) => e.hoardings.id);
 
   const [{ data: clients }, { data: conflicts }] = await Promise.all([
@@ -47,7 +61,9 @@ export default async function EnquiryDetailPage({ params }: PageProps<"/admin/en
   const conflictMap = new Map<string, { start_date: string; end_date: string }[]>();
   for (const c of conflicts ?? []) conflictMap.set(c.hoarding_id, [...(conflictMap.get(c.hoarding_id) ?? []), c]);
 
-  const monthly = enquiry.enquiry_hoardings.reduce((s, e) => s + Number(e.monthly_rate), 0);
+  const hoardingsMonthly = enquiry.enquiry_hoardings.reduce((s, e) => s + Number(e.monthly_rate), 0);
+  const sheltersMonthly = shelterItems.reduce((s, e) => s + Number(e.monthly_rate), 0);
+  const shelterOneTime = shelterItems.reduce((s, e) => s + Number(e.one_time_charges ?? 0), 0);
   const waDigits = enquiry.phone.replace(/\D/g, "");
   const waNumber = waDigits.length === 10 ? `91${waDigits}` : waDigits;
 
@@ -99,6 +115,7 @@ export default async function EnquiryDetailPage({ params }: PageProps<"/admin/en
             ) : null}
           </section>
 
+          {enquiry.enquiry_hoardings.length ? (
           <section className="card p-6">
             <h2 className="font-display text-lg font-semibold">Requested hoardings</h2>
             <table className="table-base mt-4">
@@ -118,9 +135,56 @@ export default async function EnquiryDetailPage({ params }: PageProps<"/admin/en
                   </tr>
                 ))}
               </tbody>
-              <tfoot><tr><td colSpan={2} className="font-semibold">Monthly total</td><td className="text-right font-semibold">{formatINR(monthly)}</td><td /></tr></tfoot>
+              <tfoot><tr><td colSpan={2} className="font-semibold">Hoardings monthly</td><td className="text-right font-semibold">{formatINR(hoardingsMonthly)}</td><td /></tr></tfoot>
             </table>
           </section>
+          ) : null}
+
+          {shelterItems.length ? (
+            <section className="card p-6">
+              <h2 className="font-display text-lg font-semibold">Requested bus shelter advertising</h2>
+              <table className="table-base mt-4">
+                <thead><tr><th>Shelter</th><th>Panel / package</th><th className="text-right">Rate quoted</th><th className="text-right">One-time</th><th>Now</th></tr></thead>
+                <tbody>
+                  {shelterItems.map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        {item.bus_shelters ? (
+                          <>
+                            <Link href={`/admin/bus-shelters/${item.bus_shelters.id}`} className="font-semibold hover:underline">{item.bus_shelters.code}</Link> · {item.bus_shelters.name}
+                          </>
+                        ) : "—"}
+                      </td>
+                      <td>
+                        {item.label}
+                        {item.shelter_panels ? (
+                          <span className="block text-xs text-navy-500">{formatSize(Number(item.shelter_panels.width_ft), Number(item.shelter_panels.height_ft))}</span>
+                        ) : null}
+                      </td>
+                      <td className="text-right">{formatINR(Number(item.monthly_rate))}</td>
+                      <td className="text-right text-navy-600">{item.one_time_charges ? formatINR(Number(item.one_time_charges)) : "—"}</td>
+                      <td>{item.shelter_panels ? <HoardingStatusBadge status={item.shelter_panels.status} /> : <span className="text-xs text-navy-400">Package</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={2} className="font-semibold">Bus shelters monthly</td>
+                    <td className="text-right font-semibold">{formatINR(sheltersMonthly)}</td>
+                    <td className="text-right text-navy-600">{shelterOneTime ? formatINR(shelterOneTime) : ""}</td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </section>
+          ) : null}
+
+          {enquiry.enquiry_hoardings.length && shelterItems.length ? (
+            <section className="card flex items-center justify-between p-6">
+              <span className="font-display text-lg font-semibold">Combined monthly total</span>
+              <span className="font-display text-xl font-semibold">{formatINR(hoardingsMonthly + sheltersMonthly)}</span>
+            </section>
+          ) : null}
         </div>
 
         <EnquiryControls

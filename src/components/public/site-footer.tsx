@@ -17,6 +17,7 @@ export function SiteFooter({ settings }: { settings: AppSettings }) {
             <li><Link href="/hoardings" className="hover:text-white">All hoardings</Link></li>
             <li><Link href="/hoardings?status=available" className="hover:text-white">Available now</Link></li>
             <li><Link href="/hoardings?view=map" className="hover:text-white">Map view</Link></li>
+            <li><Link href="/bus-shelter-advertising" className="hover:text-white">Bus shelters</Link></li>
             <li><Link href="/enquiry" className="hover:text-white">Submit an enquiry</Link></li>
           </ul>
         </div>

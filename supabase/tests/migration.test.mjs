@@ -213,7 +213,7 @@ const anonPhotos = await as("anon", null, `select id from public.hoarding_photos
 const staffArchived = await as("authenticated", SALES, `select id from public.hoardings where id = $1`, [sg.rows[0].id]);
 if (anonArchived.rows.length || anonPhotos.rows.length || staffArchived.rows.length !== 1) throw new Error("archived visibility");
 await expectFail("archived hoarding cannot be enquired", () =>
-  as("anon", null, `select public.submit_enquiry('A', 'B', '1234567', 'a@b.c', null, null, null, '', array[$1::uuid])`, [sg.rows[0].id]), /no valid hoardings/);
+  as("anon", null, `select public.submit_enquiry('A', 'B', '1234567', 'a@b.c', null, null, null, '', array[$1::uuid])`, [sg.rows[0].id]), /no valid advertising spaces/);
 ok("archived hoardings and their photos are hidden from the public and excluded from enquiries; staff still see them");
 
 const res = await as("authenticated", ADMIN, `insert into public.hoardings (name, district, width_ft, height_ft, monthly_price, status) values ('Reserved', 'North Goa', 1, 1, 1, 'reserved') returning id`);
@@ -221,5 +221,92 @@ await as("authenticated", ADMIN, `select public.create_booking($1, null, null, '
 const resStatus = await db.query(`select status from public.hoardings where id = $1`, [res.rows[0].id]);
 if (resStatus.rows[0].status !== "booked") throw new Error(`reserved + booking today should be booked, got ${resStatus.rows[0].status}`);
 ok("a booking starting today turns a Reserved hoarding into Booked");
+
+// 0006 Stage 3: bus shelters, panels, packages, photos, shelter enquiries
+const bs = await as("authenticated", SALES, `insert into public.bus_shelters (name, district, area, lat, lng) values ('Mapusa KTC', 'North Goa', 'Mapusa', 15.59, 73.81) returning id, code`);
+const bs2 = await as("authenticated", ADMIN, `insert into public.bus_shelters (code, name, district) values ('gas-bs-777', 'Custom', 'South Goa') returning id, code`);
+const bs3 = await as("authenticated", ADMIN, `insert into public.bus_shelters (name, district, is_published) values ('Hidden stop', 'North Goa', false) returning id, code`);
+if (bs.rows[0].code !== "GAS-BS-001" || bs2.rows[0].code !== "GAS-BS-777" || bs3.rows[0].code !== "GAS-BS-002") {
+  throw new Error(`shelter codes: ${bs.rows[0].code} ${bs2.rows[0].code} ${bs3.rows[0].code}`);
+}
+ok("bus shelter IDs: GAS-BS-001, GAS-BS-002 (custom IDs allowed, upper-cased)");
+await expectFail("shelter status is shelter-wide only (no booked/reserved)", () =>
+  as("authenticated", ADMIN, `update public.bus_shelters set status = 'booked' where id = $1`, [bs.rows[0].id]), /check constraint/);
+await expectFail("user without role cannot add a shelter", () =>
+  as("authenticated", NOBODY, `insert into public.bus_shelters (name) values ('x')`), /row-level security/);
+
+const sid = bs.rows[0].id;
+const panels = await as("authenticated", SALES, `insert into public.shelter_panels (shelter_id, face, width_ft, height_ft, monthly_price, installation_charge, printing_charge, backlit, sold_individually, sort_order) values
+  ($1, 'front', 10, 5, 15000, 2000, 3000, true, true, 0),
+  ($1, 'left', 4, 6, 6000, null, null, false, true, 1),
+  ($1, 'rear', 10, 5, 12000, null, null, false, false, 2) returning id, face, area_sqft`, [sid]);
+const [front, left, rear] = panels.rows;
+if (Number(front.area_sqft) !== 50) throw new Error("panel area");
+const pkg = await as("authenticated", SALES, `insert into public.shelter_packages (shelter_id, name, kind, monthly_price, installation_charge) values ($1, 'Full shelter branding', 'full_branding', 28000, 5000) returning id`, [sid]);
+await as("authenticated", SALES, `insert into public.shelter_package_panels (package_id, panel_id) values ($1, $2), ($1, $3), ($1, $4)`, [pkg.rows[0].id, front.id, left.id, rear.id]);
+const otherPanel = await as("authenticated", ADMIN, `insert into public.shelter_panels (shelter_id, face, width_ft, height_ft, monthly_price) values ($1, 'front', 1, 1, 1) returning id`, [bs2.rows[0].id]);
+await expectFail("a package can't include another shelter's panel", () =>
+  as("authenticated", SALES, `insert into public.shelter_package_panels (package_id, panel_id) values ($1, $2)`, [pkg.rows[0].id, otherPanel.rows[0].id]), /its own shelter/);
+ok("panels (area calculated) and a full-branding package across three faces");
+
+await as("authenticated", SALES, `insert into public.bus_shelter_photos (shelter_id, panel_id, storage_path, url, view) values ($1, $2, 'p', 'u', 'panel'), ($1, null, 'p2', 'u2', 'night')`, [sid, front.id]);
+await expectFail("photo view must be a known type", () =>
+  as("authenticated", SALES, `insert into public.bus_shelter_photos (shelter_id, storage_path, url, view) values ($1, 'p', 'u', 'aerial')`, [sid]), /check constraint/);
+
+const anonShelters = await as("anon", null, `select code from public.bus_shelters order by code`);
+const anonHiddenPanels = await as("anon", null, `select id from public.shelter_panels where shelter_id = $1`, [bs3.rows[0].id]);
+if (anonShelters.rows.some((r) => r.code === bs3.rows[0].code) || !anonShelters.rows.some((r) => r.code === "GAS-BS-001")) throw new Error("anon shelter visibility");
+if (anonHiddenPanels.rows.length) throw new Error("anon sees panels of an unpublished shelter");
+const anonPanels = await as("anon", null, `select id from public.shelter_panels where shelter_id = $1`, [sid]);
+const anonPkgPanels = await as("anon", null, `select panel_id from public.shelter_package_panels where package_id = $1`, [pkg.rows[0].id]);
+const anonPhotosBs = await as("anon", null, `select id from public.bus_shelter_photos where shelter_id = $1`, [sid]);
+if (anonPanels.rows.length !== 3 || anonPkgPanels.rows.length !== 3 || anonPhotosBs.rows.length !== 2) throw new Error("anon should see published shelter details");
+await expectFail("anon cannot add panels", () =>
+  as("anon", null, `insert into public.shelter_panels (shelter_id, face, width_ft, height_ft, monthly_price) values ($1, 'right', 1, 1, 1)`, [sid]), /row-level security/);
+ok("public sees published shelters with panels, packages and photos; unpublished ones stay hidden");
+
+const mixed = await as("anon", null,
+  `select public.submit_enquiry('Shelter Co', 'Asha', '9876500000', 'a@s.co', null, null, null, '', array[$1::uuid], array[$2::uuid, $3::uuid], array[$4::uuid]) as code`,
+  [h1.rows[0].id, front.id, rear.id, pkg.rows[0].id]);
+const lines = await db.query(`select e.code, i.label, i.monthly_rate, i.one_time_charges, i.panel_id, i.package_id
+  from public.enquiry_shelter_items i join public.enquiries e on e.id = i.enquiry_id where e.code = $1 order by i.label`, [mixed.rows[0].code]);
+const hoardingLines = await db.query(`select count(*)::int n from public.enquiry_hoardings eh join public.enquiries e on e.id = eh.enquiry_id where e.code = $1`, [mixed.rows[0].code]);
+const labels = lines.rows.map((r) => `${r.label}:${Number(r.monthly_rate)}:${Number(r.one_time_charges)}`);
+if (hoardingLines.rows[0].n !== 1 || labels.join("|") !== "Front panel:15000:5000|Full shelter branding:28000:5000") {
+  throw new Error(`mixed enquiry lines: ${hoardingLines.rows[0].n} ${labels.join("|")}`);
+}
+ok("one enquiry can mix hoardings, shelter panels and packages; panels sold only in packages are skipped; rates snapshotted");
+
+await expectFail("enquiry with only invalid shelter items fails", () =>
+  as("anon", null, `select public.submit_enquiry('A', 'B', '1234567', 'a@b.c', null, null, null, '', null, array[$1::uuid])`, [rear.id]), /no valid advertising spaces/);
+const anonLines = await as("anon", null, `select id from public.enquiry_shelter_items`);
+if (anonLines.rows.length) throw new Error("anon can read enquiry lines");
+
+await as("authenticated", ADMIN, `update public.shelter_panels set archived_at = now() where id = $1`, [left.id]);
+const anonAfterArchive = await as("anon", null, `select id from public.shelter_panels where shelter_id = $1`, [sid]);
+if (anonAfterArchive.rows.length !== 2) throw new Error("archived panel still public");
+const delPanel = await as("authenticated", ADMIN, `delete from public.shelter_panels where id = $1 returning id`, [front.id]).catch((e) => e);
+const delShelter = await as("authenticated", ADMIN, `delete from public.bus_shelters where id = $1 returning id`, [sid]).catch((e) => e);
+if ((!(delPanel instanceof Error) && delPanel.rows.length) || (!(delShelter instanceof Error) && delShelter.rows.length)) throw new Error("shelter data was deleted");
+ok("panels and shelters are archived, never deleted (even by an admin)");
+
+await as("authenticated", SALES, `update public.bus_shelters set permission_status = 'approved', permission_number = 'MMC/9' where id = $1`, [sid]);
+await expectFail("sales cannot verify a shelter permission", () =>
+  as("authenticated", SALES, `update public.bus_shelters set permission_verified_at = now() where id = $1`, [sid]), /only administrators/);
+await as("authenticated", ADMIN, `update public.bus_shelters set permission_verified_at = now() where id = $1`, [sid]);
+await as("authenticated", SALES, `update public.bus_shelters set code = 'GAS-BS-050' where id = $1`, [sid]);
+const shelterRow = await db.query(`select permission_verified_by, previous_codes from public.bus_shelters where id = $1`, [sid]);
+if (shelterRow.rows[0].permission_verified_by !== ADMIN || shelterRow.rows[0].previous_codes.join() !== "GAS-BS-001") throw new Error("shelter guard/history");
+ok("shelter permissions use the same admin-only verification; renamed shelter IDs are remembered");
+
+await as("authenticated", ADMIN, `update public.bus_shelters set archived_at = now() where id = $1`, [sid]);
+const anonArchivedBs = await as("anon", null, `select id from public.bus_shelters where id = $1`, [sid]);
+const anonArchivedPanels = await as("anon", null, `select id from public.shelter_panels where shelter_id = $1`, [sid]);
+if (anonArchivedBs.rows.length || anonArchivedPanels.rows.length) throw new Error("archived shelter still public");
+await expectFail("archived shelter cannot be enquired", () =>
+  as("anon", null, `select public.submit_enquiry('A', 'B', '1234567', 'a@b.c', null, null, null, '', null, null, array[$1::uuid])`, [pkg.rows[0].id]), /no valid advertising spaces/);
+const hoardingCodeAfter = await as("authenticated", ADMIN, `insert into public.hoardings (name, district, width_ft, height_ft, monthly_price) values ('After shelters', 'North Goa', 1, 1, 1) returning code`);
+if (!/^GAS-NG-\d{3}$/.test(hoardingCodeAfter.rows[0].code)) throw new Error("hoarding codes still work");
+ok("archived shelters disappear from the public site and enquiries; hoarding IDs unaffected");
 
 console.log(process.exitCode ? "\nSOME CHECKS FAILED" : "\nALL CHECKS PASSED");

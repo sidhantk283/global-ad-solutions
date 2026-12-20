@@ -1,8 +1,7 @@
 # GoanAds — Goa's Premium Outdoor Advertising Network
 
-GoanAds is the trading name of Global Ad Solution. Public catalogue of hoardings (and, from Stage 3, bus
-shelters) across Goa plus a private admin for inventory, clients, enquiries, bookings and client-ready
-media plans (PDF + PowerPoint).
+GoanAds is the trading name of Global Ad Solution. Public catalogue of hoardings and bus shelters across Goa
+plus a private admin for inventory, clients, enquiries, bookings and client-ready media plans (PDF + PowerPoint).
 
 **Stack:** Next.js 16 (App Router, TypeScript) · Tailwind CSS 4 · Supabase (Postgres, Auth, Storage, RLS) ·
 Leaflet + OpenStreetMap · React-PDF · PptxGenJS · Vercel.
@@ -51,8 +50,11 @@ Useful scripts:
    `npm run db:migrate` then `npm run db:check`. The runner tracks applied files, so later migrations are
    applied with the same command. This creates:
    - Tables: `profiles`, `app_settings`, `hoardings`, `hoarding_photos`, `clients`, `enquiries`,
-     `enquiry_hoardings`, `bookings`, `booking_hoardings`, `pitch_proposals`, `proposal_items`.
-   - Auto codes: `GAS-NG-001` / `GAS-SG-001` (hoardings, by district), `ENQ-2026-00001`, `BKG-…`, `PRP-…`.
+     `enquiry_hoardings`, `bookings`, `booking_hoardings`, `pitch_proposals`, `proposal_items`, and for bus
+     shelters `bus_shelters`, `shelter_panels`, `shelter_packages`, `shelter_package_panels`,
+     `bus_shelter_photos`, `enquiry_shelter_items`.
+   - Auto codes: `GAS-NG-001` / `GAS-SG-001` (hoardings, by district), `GAS-BS-001` (bus shelters),
+     `ENQ-2026-00001`, `BKG-…`, `PRP-…`.
    - A database-level **double-booking guard** (exclusion constraint) — two active bookings can never
      overlap on the same hoarding.
    - RPCs: `submit_enquiry` (public form), `create_booking`, `hoarding_booked_windows`,
@@ -144,6 +146,32 @@ upcoming bookings): it disappears from the website, staff lists, proposals and n
 and history are kept. Find it again with the *Archived* filter on **Admin → Hoardings** and press *Restore*.
 **Admin → Map** shows every hoarding colour-coded by status, with quick status changes.
 
+## 5a. Adding bus shelters
+
+Bus shelters are a separate inventory, listed at `/bus-shelter-advertising` with one page per shelter.
+**Admin → Bus shelters → Add bus shelter**
+
+- **Shelter details:** ID (blank = next `GAS-BS-…`), bus stop name, district, village, road, address, landmarks,
+  bus routes, traffic direction, visibility notes, GPS/map pin, lighting and timings, shelter-wide other
+  charges, permission details and website notes.
+- **Shelter status:** Available, Maintenance or Inactive. Maintenance and Inactive apply to every panel on the
+  shelter; Inactive hides it from the website.
+- **Panels** (after saving): one row per advertising face — front, rear, left, right or other, with an
+  optional label, width × height (area is calculated), backlit, monthly price, one-time installation and
+  printing charges, and its own status (Available / Reserved / Booked / Maintenance / Inactive). Untick
+  *Sold individually* for faces only offered as part of a package. Panel statuses are set by hand for now
+  (bookings cover hoardings only).
+- **Packages:** panels sold together, e.g. *Full shelter branding* or *Front + rear*, with their own monthly
+  price and one-time charges. A package needs at least two panels and shows as available only when all its
+  panels are.
+- **Photos:** upload, reorder and pick the cover, then tag each photo as a front, side, back, panel close-up
+  or night view and optionally link it to a panel. Photos are stored in the same bucket under `shelters/`.
+
+Customers can add individual panels and packages to the same enquiry basket as hoardings; the enquiry
+shows hoarding and bus shelter subtotals, a combined monthly total and one-time charges. Shelters, panels
+and packages are archived, never deleted. Shelter permissions use the same admin-only verification and
+appear in the dashboard's renewal list.
+
 ## 6. Clients, enquiries and bookings
 
 - **Clients** (*Admin → Clients*): company, brand, contact person, phone, email, GSTIN, address, tags
@@ -177,15 +205,15 @@ and history are kept. Find it again with the *Archived* filter on **Admin → Ho
 ## 8. Reports & exports
 
 The admin dashboard shows inventory by status, occupancy, enquiries, open pitches and upcoming bookings.
-The hoardings, clients, enquiries and bookings pages each have an **Export** button (CSV that opens
-directly in Excel).
+The hoardings, bus shelters (one row per panel), clients, enquiries and bookings pages each have an
+**Export** button (CSV that opens directly in Excel).
 
 ---
 
 ## Project layout
 
 ```
-src/app/(public)/          public site: home, /hoardings, /hoardings/[code], /enquiry
+src/app/(public)/          public site: home, /hoardings, /bus-shelter-advertising, /enquiry
 src/app/admin/(dashboard)/ admin pages (each folder has page.tsx + actions.ts)
 src/app/api/admin/         PDF/PPTX proposal downloads and CSV exports
 src/lib/                   pricing, validation, formatting, data access, auth helpers

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
+  BusFront,
   CalendarRange,
   FileText,
   Inbox,
@@ -25,6 +26,7 @@ import type { StaffRole } from "@/lib/types";
 const NAV = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/admin/hoardings", label: "Hoardings", icon: Signpost },
+  { href: "/admin/bus-shelters", label: "Bus shelters", icon: BusFront },
   { href: "/admin/map", label: "Map", icon: MapIcon },
   { href: "/admin/enquiries", label: "Enquiries", icon: Inbox },
   { href: "/admin/clients", label: "Clients", icon: Users },

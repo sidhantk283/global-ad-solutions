@@ -18,10 +18,10 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/admin/
   const status = ENQUIRY_STATUSES.includes(sp.status as EnquiryStatus) ? (sp.status as EnquiryStatus) : null;
 
   const supabase = await createClient();
-  let query = supabase.from("enquiries").select("*, enquiry_hoardings(count)").order("created_at", { ascending: false }).limit(300);
+  let query = supabase.from("enquiries").select("*, enquiry_hoardings(count), enquiry_shelter_items(count)").order("created_at", { ascending: false }).limit(300);
   if (status) query = query.eq("status", status);
   const { data } = await query;
-  const enquiries = (data ?? []) as (Enquiry & { enquiry_hoardings: { count: number }[] })[];
+  const enquiries = (data ?? []) as (Enquiry & { enquiry_hoardings: { count: number }[]; enquiry_shelter_items: { count: number }[] })[];
 
   const tabs: { key: EnquiryStatus | null; label: string }[] = [{ key: null, label: "All" }, ...ENQUIRY_STATUSES.map((s) => ({ key: s, label: ENQUIRY_STATUS_META[s].label }))];
 
@@ -57,7 +57,7 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/admin/
                   <td className="text-navy-600">{e.contact_name}<br /><span className="text-xs text-navy-400">{e.phone}</span></td>
                   <td className="whitespace-nowrap text-navy-600">{formatDateRange(e.start_date, e.end_date)}</td>
                   <td className="text-right">{e.budget ? formatINR(Number(e.budget)) : "—"}</td>
-                  <td className="text-center">{e.enquiry_hoardings[0]?.count ?? 0}</td>
+                  <td className="text-center">{(e.enquiry_hoardings[0]?.count ?? 0) + (e.enquiry_shelter_items?.[0]?.count ?? 0)}</td>
                   <td><EnquiryStatusBadge status={e.status} /></td>
                 </tr>
               ))}

@@ -7,10 +7,13 @@
 | `/` | `src/app/(public)/page.tsx` | Hero, featured hoardings, why-us, contact |
 | `/hoardings` | `src/app/(public)/hoardings/page.tsx` | Filters via `searchParams` → `parseHoardingFilters`; grid/map toggle |
 | `/hoardings/[code]` | `src/app/(public)/hoardings/[code]/page.tsx` | Gallery, map, booked windows, nearby sites |
-| `/enquiry` | `src/app/(public)/enquiry/*` | Cart (localStorage) → `submit_enquiry` RPC → WhatsApp prefill |
+| `/bus-shelter-advertising` | `src/app/(public)/bus-shelter-advertising/page.tsx` | `parseShelterFilters`; price/availability filtered after the query with `matchesShelterFilters` |
+| `/bus-shelter-advertising/[code]` | `.../bus-shelter-advertising/[code]/page.tsx` | Gallery by view, panel table, packages, map; 308 for old codes |
+| `/enquiry` | `src/app/(public)/enquiry/*` | Cart (localStorage, hoardings + shelter panels/packages) → `submit_enquiry` RPC → WhatsApp prefill |
 | `/admin/login` | `src/app/admin/login/*` | `signIn` / `signOut` actions |
 | `/admin` | `src/app/admin/(dashboard)/page.tsx` | Dashboard stats |
 | `/admin/hoardings` | `.../hoardings/` | CRUD, `photo-manager.tsx` (browser upload to Storage) |
+| `/admin/bus-shelters` | `.../bus-shelters/` | Shelter form, `panel-manager.tsx`, `package-manager.tsx`, `shelter-photo-manager.tsx` (Storage path `shelters/<id>/`) |
 | `/admin/map` | `.../map/` | Ops map with quick status change |
 | `/admin/clients` | `.../clients/` | CRM, archive, timeline |
 | `/admin/enquiries` | `.../enquiries/` | Status pipeline, convert/attach client |
@@ -19,7 +22,7 @@
 | `/admin/settings` | `.../settings/` | `app_settings` row (admin only) |
 | `/admin/team` | `.../team/` | Assign staff roles (admin only) |
 | `/api/admin/proposals/[id]/pdf\|pptx` | `src/app/api/admin/proposals/[id]/[format]/route.ts` | `maxDuration = 60` |
-| `/api/admin/export/[type]` | `src/app/api/admin/export/[type]/route.ts` | CSV: hoardings, clients, enquiries, bookings |
+| `/api/admin/export/[type]` | `src/app/api/admin/export/[type]/route.ts` | CSV: hoardings, bus-shelters (row per panel), clients, enquiries, bookings |
 
 ## Library
 
@@ -27,6 +30,11 @@
 - `lib/supabase/server.ts` (RSC/actions), `client.ts` (browser), `proxy.ts` (`updateSession`).
 - `lib/data/hoardings.ts` — `listHoardings(filters)`, `getHoardingByCode`, `getHoardingById`, `getFilterOptions`,
   `getBookedWindows`, `distanceKm`; `normaliseHoarding` converts numeric strings and sorts photos.
+- `lib/data/shelters.ts` — `listShelters(filters)`, `getShelterByCode` (matches previous codes), `getShelterById`,
+  `getShelterFilterOptions`; `normaliseShelter` converts numerics, sorts children, flattens package panel ids.
+- `lib/shelters.ts` — pure shelter rules: `effectivePanelStatus`, `publicPanels`, `isPackageAvailable`,
+  `summariseShelter`, `shelterCartItems`, labels.
+- `lib/cart.ts` — `syncCartItems`, `enquiryItemIds` (splits the basket for `submit_enquiry`), `cartTotals`.
 - `lib/data/availability.ts` — `listActiveWindows` (booked date ranges per hoarding).
 - `lib/data/settings.ts` — `getSettings()` with `DEFAULT_SETTINGS` fallback.
 - `lib/hoarding-view.ts` — `locationLabel`, `primaryPhoto`, `toCartItem`, `googleMapsUrl`.

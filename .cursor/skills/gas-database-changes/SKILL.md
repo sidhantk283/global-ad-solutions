@@ -7,7 +7,7 @@ description: Workflow for changing the Supabase schema of the Global Ad Solution
 
 ## Rules
 
-1. **Never edit an applied migration** (0001–0005 are live). Add `supabase/migrations/NNNN_short_name.sql`
+1. **Never edit an applied migration** (0001–0005 are live; 0006 bus shelters once rolled out). Add `supabase/migrations/NNNN_short_name.sql`
    (next number, zero-padded). Both `npm run db:migrate` and the test runner apply each file separately, in name
    order, each in its own transaction. To test a data migration, seed "before" rows in the runner's
    `if (m.name.startsWith("NNNN"))` hook (see the 0005 legacy-ID seed).
@@ -26,6 +26,11 @@ description: Workflow for changing the Supabase schema of the Global Ad Solution
 9. Trust fields are guarded in SQL, not just the UI: `hoarding_permission_guard` lets only admins set
    `permission_verified_at` (needs `approved` + a number), stamps `permission_verified_by`, and clears the
    verification when status/number/expiry change. Follow this pattern for any future "verified" flag.
+10. Bus shelters (`0006`) reuse the hoarding trigger functions (`hoarding_permission_guard`,
+    `hoarding_code_history`) — they only touch columns both tables share, so keep those column names identical.
+    `next_inventory_code` checks both `hoardings` and `bus_shelters` for clashes. Child tables of a public
+    parent use the security-definer `shelter_is_public(id)` in their read policy. Hosted Supabase needs explicit
+    `grant select/insert/update … to anon/authenticated` on new tables.
 
 ## Workflow
 

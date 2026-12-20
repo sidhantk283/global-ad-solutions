@@ -11,7 +11,8 @@ import { PERMISSION_WARNING_DAYS, permissionState } from "@/lib/permissions";
 import { campaignMonths } from "@/lib/pricing";
 import { HOARDING_STATUS_META } from "@/lib/status";
 import { createClient } from "@/lib/supabase/server";
-import { HOARDING_STATUSES, type Enquiry, type Hoarding, type HoardingStatus } from "@/lib/types";
+import { effectivePanelStatus } from "@/lib/shelters";
+import { HOARDING_STATUSES, type Enquiry, type Hoarding, type HoardingStatus, type ShelterStatus } from "@/lib/types";
 
 export const metadata = { title: "Dashboard" };
 
@@ -30,7 +31,7 @@ export default async function DashboardPage() {
   if (session.canEdit) await supabase.rpc("refresh_hoarding_statuses");
 
   const today = todayISO();
-  const [{ data: hoardings }, { count: enquiryCount }, { count: newEnquiries }, { count: bookingCount }, { data: recent }, { data: bookingItems }, { count: proposalCount }] =
+  const [{ data: hoardings }, { count: enquiryCount }, { count: newEnquiries }, { count: bookingCount }, { data: recent }, { data: bookingItems }, { count: proposalCount }, { data: shelters }] =
     await Promise.all([
       supabase
         .from("hoardings")
@@ -45,16 +46,32 @@ export default async function DashboardPage() {
         .select("start_date, end_date, monthly_rate, hoardings(code, name), bookings(id, code, status, clients(company))")
         .eq("is_active", true),
       supabase.from("pitch_proposals").select("id", { count: "exact", head: true }).in("status", ["draft", "sent"]),
+      supabase
+        .from("bus_shelters")
+        .select("id, code, name, status, permission_status, permission_number, permission_expiry, permission_verified_at, shelter_panels(status, archived_at)")
+        .is("archived_at", null),
     ]);
 
   const statusCounts = Object.fromEntries(HOARDING_STATUSES.map((s) => [s, 0])) as Record<HoardingStatus, number>;
   for (const h of hoardings ?? []) statusCounts[h.status as HoardingStatus]++;
   const total = hoardings?.length ?? 0;
-  const renewals = (hoardings ?? [])
+  const permissionSites = [
+    ...(hoardings ?? []).map((h) => ({ ...h, href: `/admin/hoardings/${h.id}` })),
+    ...(shelters ?? []).map((s) => ({ ...s, href: `/admin/bus-shelters/${s.id}` })),
+  ];
+  const renewals = permissionSites
     .map((h) => ({ ...h, state: permissionState(h as PermissionRow, today) }))
     .filter((h) => h.state === "expired" || h.state === "expiring")
     .sort((a, b) => String(a.permission_expiry).localeCompare(String(b.permission_expiry)));
-  const unrecorded = (hoardings ?? []).filter((h) => permissionState(h as PermissionRow, today) === "missing").length;
+  const unrecorded = permissionSites.filter((h) => permissionState(h as PermissionRow, today) === "missing").length;
+
+  const liveShelters = (shelters ?? []).filter((s) => s.status !== "inactive");
+  const shelterPanels = liveShelters.flatMap((s) =>
+    ((s.shelter_panels ?? []) as { status: HoardingStatus; archived_at: string | null }[])
+      .filter((p) => !p.archived_at && p.status !== "inactive")
+      .map((p) => ({ status: effectivePanelStatus(s as { status: ShelterStatus }, p) })),
+  );
+  const freePanels = shelterPanels.filter((p) => p.status === "available").length;
 
   type Item = { start_date: string; end_date: string; monthly_rate: number; hoardings: { code: string; name: string } | null; bookings: { id: string; code: string; status: string; clients: { company: string } | null } | null };
   const items = (bookingItems ?? []) as unknown as Item[];
@@ -141,6 +158,16 @@ export default async function DashboardPage() {
           </ul>
           <Link href="/admin/map" className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-navy-800 hover:text-gold-700">Open map <ArrowRight className="size-4" /></Link>
 
+          <div className="mt-6 rounded-xl bg-navy-50 p-4 text-sm">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold">Bus shelters</span>
+              <Link href="/admin/bus-shelters" className="text-xs font-semibold text-navy-700 hover:underline">Manage</Link>
+            </div>
+            <p className="mt-1 text-navy-600">
+              {liveShelters.length} shelter{liveShelters.length === 1 ? "" : "s"} · {freePanels} of {shelterPanels.length} panel{shelterPanels.length === 1 ? "" : "s"} available
+            </p>
+          </div>
+
           <h3 className="mt-8 flex items-center gap-2 font-display text-base font-semibold">
             <ShieldAlert className="size-4 text-amber-600" /> Permission renewals
           </h3>
@@ -148,7 +175,7 @@ export default async function DashboardPage() {
           <ul className="mt-3 divide-y divide-navy-50">
             {renewals.map((h) => (
               <li key={h.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <Link href={`/admin/hoardings/${h.id}`} className="min-w-0 truncate hover:underline">
+                <Link href={h.href} className="min-w-0 truncate hover:underline">
                   <span className="font-semibold text-gold-700">{h.code}</span> {h.name}
                 </Link>
                 <span className={`text-xs whitespace-nowrap ${h.state === "expired" ? "font-semibold text-rose-700" : "text-amber-700"}`}>

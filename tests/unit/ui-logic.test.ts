@@ -56,8 +56,8 @@ describe("syncCartItems", () => {
 describe("cartLinkLabel", () => {
   it("gives the icon-only mobile link a readable name", () => {
     assert.equal(cartLinkLabel(0), "Enquiry");
-    assert.equal(cartLinkLabel(1), "Enquiry, 1 hoarding selected");
-    assert.equal(cartLinkLabel(3), "Enquiry, 3 hoardings selected");
+    assert.equal(cartLinkLabel(1), "Enquiry, 1 advertising space selected");
+    assert.equal(cartLinkLabel(3), "Enquiry, 3 advertising spaces selected");
   });
 });
 

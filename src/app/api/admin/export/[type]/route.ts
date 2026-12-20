@@ -15,6 +15,22 @@ const EXPORTERS: Record<string, Exporter> = {
       rows: (data ?? []).map((h) => [h.code, (h.previous_codes ?? []).join("; "), h.name, h.city, h.district, h.area, h.road, h.address, h.lat, h.lng, h.width_ft, h.height_ft, h.area_sqft, h.illumination, h.lighting_timings, h.facing, h.monthly_price, h.gst_percent, h.discount_percent, h.campaign_price, h.other_charges, h.other_charges_note, h.status, h.permission_status, h.permission_number, h.permission_expiry, h.permission_verified_at ? "yes" : "no", h.is_published, h.is_featured, h.archived_at ? "yes" : "no", h.maps_url, h.additional_notes]),
     };
   },
+  async "bus-shelters"(supabase) {
+    const { data } = await supabase
+      .from("bus_shelters")
+      .select("*, shelter_panels(face, label, width_ft, height_ft, area_sqft, backlit, monthly_price, installation_charge, printing_charge, sold_individually, status, sort_order, archived_at)")
+      .order("code");
+    const headers = ["Shelter ID", "Previous IDs", "Bus stop", "District", "Village / area", "Road", "Address", "Latitude", "Longitude", "Route info", "Traffic direction", "Lighting", "Lighting timings", "Shelter status", "Panel", "Panel label", "Width ft", "Height ft", "Area sq.ft", "Backlit", "Monthly price", "Installation", "Printing", "Sold individually", "Panel status", "Permission", "Permission no.", "Permission expiry", "Permission verified", "Published", "Archived", "Google Maps"];
+    type PanelRow = { face: string; label: string; width_ft: number; height_ft: number; area_sqft: number; backlit: boolean; monthly_price: number; installation_charge: number | null; printing_charge: number | null; sold_individually: boolean; status: string; sort_order: number; archived_at: string | null };
+    const rows = (data ?? []).flatMap((s) => {
+      const shelter = [s.code, (s.previous_codes ?? []).join("; "), s.name, s.district, s.area, s.road, s.address, s.lat, s.lng, s.route_info, s.facing, s.illumination, s.lighting_timings, s.status];
+      const tail = [s.permission_status, s.permission_number, s.permission_expiry, s.permission_verified_at ? "yes" : "no", s.is_published, s.archived_at ? "yes" : "no", s.maps_url];
+      const panels = ((s.shelter_panels ?? []) as PanelRow[]).filter((p) => !p.archived_at).sort((a, b) => a.sort_order - b.sort_order);
+      if (!panels.length) return [[...shelter, ...Array(11).fill(null), ...tail]];
+      return panels.map((p) => [...shelter, p.face, p.label, p.width_ft, p.height_ft, p.area_sqft, p.backlit, p.monthly_price, p.installation_charge, p.printing_charge, p.sold_individually, p.status, ...tail]);
+    });
+    return { headers, rows };
+  },
   async clients(supabase) {
     const { data } = await supabase.from("clients").select("*").order("company");
     return {
@@ -25,13 +41,23 @@ const EXPORTERS: Record<string, Exporter> = {
   async enquiries(supabase) {
     const { data } = await supabase
       .from("enquiries")
-      .select("*, enquiry_hoardings(monthly_rate, hoardings(code))")
+      .select("*, enquiry_hoardings(monthly_rate, hoardings(code)), enquiry_shelter_items(label, monthly_rate, one_time_charges, bus_shelters(code))")
       .order("created_at", { ascending: false });
     return {
-      headers: ["Enquiry ID", "Received", "Status", "Company", "Contact", "Phone", "Email", "Start", "End", "Budget", "Hoardings", "Monthly total", "Requirements", "Internal notes"],
+      headers: ["Enquiry ID", "Received", "Status", "Company", "Contact", "Phone", "Email", "Start", "End", "Budget", "Hoardings", "Bus shelter spaces", "Hoardings monthly", "Bus shelters monthly", "Monthly total", "Bus shelter one-time charges", "Requirements", "Internal notes"],
       rows: (data ?? []).map((e) => {
         const items = (e.enquiry_hoardings ?? []) as { monthly_rate: number; hoardings: { code: string } | null }[];
-        return [e.code, e.created_at, e.status, e.company, e.contact_name, e.phone, e.email, e.start_date, e.end_date, e.budget, items.map((i) => i.hoardings?.code).join("; "), items.reduce((s, i) => s + Number(i.monthly_rate), 0), e.requirements, e.admin_notes];
+        const shelterItems = (e.enquiry_shelter_items ?? []) as { label: string; monthly_rate: number; one_time_charges: number | null; bus_shelters: { code: string } | null }[];
+        const hoardingsMonthly = items.reduce((s, i) => s + Number(i.monthly_rate), 0);
+        const sheltersMonthly = shelterItems.reduce((s, i) => s + Number(i.monthly_rate), 0);
+        return [
+          e.code, e.created_at, e.status, e.company, e.contact_name, e.phone, e.email, e.start_date, e.end_date, e.budget,
+          items.map((i) => i.hoardings?.code).join("; "),
+          shelterItems.map((i) => `${i.bus_shelters?.code ?? ""} ${i.label}`.trim()).join("; "),
+          hoardingsMonthly, sheltersMonthly, hoardingsMonthly + sheltersMonthly,
+          shelterItems.reduce((s, i) => s + Number(i.one_time_charges ?? 0), 0),
+          e.requirements, e.admin_notes,
+        ];
       }),
     };
   },
