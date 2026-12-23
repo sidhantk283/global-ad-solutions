@@ -3,9 +3,13 @@ import { describe, it } from "node:test";
 import {
   attachmentDisposition,
   downloadErrorMessage,
+  ensureDownloadFilename,
+  fallbackDownloadFilename,
   filenameFromDisposition,
   hasFileSignature,
+  isAppleTouchDevice,
   isErrorContentType,
+  looksLikeDownload,
 } from "@/lib/download";
 
 describe("attachmentDisposition / filenameFromDisposition", () => {
@@ -24,6 +28,13 @@ describe("attachmentDisposition / filenameFromDisposition", () => {
   it("parses legacy headers without filename*", () => {
     assert.equal(filenameFromDisposition('attachment; filename="gas-hoardings.csv"'), "gas-hoardings.csv");
     assert.equal(filenameFromDisposition(null), null);
+  });
+
+  it("adds the correct extension when the saved name is missing one", () => {
+    assert.equal(ensureDownloadFilename("proposal", "application/pdf"), "proposal.pdf");
+    assert.equal(ensureDownloadFilename("deck.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"), "deck.pptx");
+    assert.equal(fallbackDownloadFilename("/api/admin/proposals/abc/pdf"), "abc.pdf");
+    assert.equal(fallbackDownloadFilename("/api/admin/export/hoardings"), "goanads-hoardings.csv");
   });
 });
 
@@ -63,5 +74,19 @@ describe("hasFileSignature", () => {
     assert.equal(hasFileSignature(Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d]), "pdf"), false);
     assert.equal(hasFileSignature(pad([0x7b, 0x22]), "pdf"), false);
     assert.equal(hasFileSignature(pad([0x25, 0x50, 0x44, 0x46, 0x2d]), "pptx"), false);
+  });
+});
+
+describe("client download checks", () => {
+  it("rejects JSON or HTML saved as a document", () => {
+    assert.equal(looksLikeDownload(Uint8Array.from([0x7b, 0x22]), "application/pdf"), false);
+    assert.equal(looksLikeDownload(Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]), "application/pdf"), true);
+    assert.equal(looksLikeDownload(Uint8Array.from([0x50, 0x4b, 0x03, 0x04]), "application/vnd.openxmlformats-officedocument.presentationml.presentation"), true);
+  });
+
+  it("detects iPhone and iPad browsers that cannot use blob download links", () => {
+    assert.equal(isAppleTouchDevice("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", "iPhone", 5), true);
+    assert.equal(isAppleTouchDevice("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "MacIntel", 5), true);
+    assert.equal(isAppleTouchDevice("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Win32", 0), false);
   });
 });

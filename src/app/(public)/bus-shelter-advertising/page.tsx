@@ -13,7 +13,7 @@ import { matchesShelterFilters, shelterLocation, summariseShelter } from "@/lib/
 export const metadata: Metadata = {
   title: "Bus Shelter & Bus Stop Advertising in Goa",
   description:
-    "Advertise on bus shelters across Goa: front, rear and side panels, backlit faces and full shelter branding, with live availability and map locations.",
+    "Advertise on bus shelters across Goa: front, side and back displays with one package price, live availability and map locations.",
   alternates: { canonical: "/bus-shelter-advertising" },
 };
 
@@ -40,7 +40,7 @@ export default async function BusSheltersPage({ searchParams }: PageProps<"/bus-
       lat: s.lat!,
       lng: s.lng!,
       status: summary.status,
-      subtitle: `${shelterLocation(s)} · ${summary.availablePanels}/${summary.panelCount} faces free${summary.fromPrice != null ? ` · from ${formatINR(summary.fromPrice)}/mo` : ""}`,
+      subtitle: `${shelterLocation(s)}${summary.price != null ? ` · ${formatINR(summary.price)}/mo` : ""}`,
       href: `/bus-shelter-advertising/${s.code}`,
     }));
 
@@ -51,7 +51,7 @@ export default async function BusSheltersPage({ searchParams }: PageProps<"/bus-
           <p className="eyebrow">Bus shelter & bus stop advertising</p>
           <h1 className="mt-2 font-display text-4xl font-semibold">Bus shelters across Goa</h1>
           <p className="mt-2 max-w-2xl text-navy-500">
-            Book a single front, rear or side panel, a backlit face, or brand the whole shelter.{" "}
+            Each bus stop is offered as one advertising package, with front, side and back display sizes.{" "}
             {shelters.length} shelter{shelters.length === 1 ? "" : "s"} match your filters.
           </p>
         </div>
@@ -85,7 +85,7 @@ export default async function BusSheltersPage({ searchParams }: PageProps<"/bus-
             description={
               all.length === 0 && !params.size
                 ? "Contact us on WhatsApp for current bus shelter availability."
-                : "Try another area, a higher price limit, or include faces that are currently booked."
+                : "Try another area, a higher price limit, or include bus stops that are currently unavailable."
             }
           />
         ) : view === "map" ? (

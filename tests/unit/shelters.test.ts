@@ -9,7 +9,9 @@ import {
   oneTimeCharges,
   packageArea,
   panelLabel,
+  shelterCartItem,
   shelterCartItems,
+  shelterDisplayFaces,
   summariseShelter,
 } from "@/lib/shelters";
 import type { ShelterPackage, ShelterPanel, ShelterWithDetails } from "@/lib/types";
@@ -74,7 +76,14 @@ function shelter(over: Partial<ShelterWithDetails> = {}): ShelterWithDetails {
     maps_url: null,
     illumination: "Non-lit",
     lighting_timings: "",
-    other_charges: null,
+    front_width_ft: 10,
+    front_height_ft: 4,
+    side_width_ft: 4,
+    side_height_ft: 6,
+    back_width_ft: 10,
+    back_height_ft: 4,
+    monthly_price: 150000,
+    other_charges: 2000,
     other_charges_note: "",
     additional_notes: "",
     permission_status: "not_recorded",
@@ -136,53 +145,49 @@ describe("packages", () => {
   });
 });
 
-describe("summariseShelter", () => {
-  it("counts free faces and finds the lowest sellable price", () => {
-    const sum = summariseShelter(shelter());
-    assert.equal(sum.panelCount, 3);
-    assert.equal(sum.availablePanels, 2);
-    // The package-only left panel (₹8,000) is not sold alone, so the lowest price is the rear panel.
-    assert.equal(sum.fromPrice, 12000);
-    assert.equal(sum.backlit, true);
+describe("shelter package display", () => {
+  it("lists front, side and back sizes and one package price", () => {
+    const s = shelter();
+    const faces = shelterDisplayFaces(s);
+    assert.deepEqual(faces.map((f) => [f.key, f.width_ft, f.height_ft]), [
+      ["front", 10, 4],
+      ["side", 4, 6],
+      ["back", 10, 4],
+    ]);
+    const sum = summariseShelter(s);
+    assert.equal(sum.price, 150000);
+    assert.equal(sum.area, 40 + 24 + 40);
     assert.equal(sum.status, "available");
   });
 
-  it("hides inactive panels from customers", () => {
-    const s = shelter();
-    s.shelter_panels[0].status = "inactive";
-    const sum = summariseShelter(s);
-    assert.equal(sum.panelCount, 2);
-    assert.equal(sum.availablePanels, 1);
+  it("omits faces without both dimensions", () => {
+    const faces = shelterDisplayFaces(shelter({ side_width_ft: null, side_height_ft: null }));
+    assert.deepEqual(faces.map((f) => f.key), ["front", "back"]);
   });
 
-  it("reports booked or maintenance when nothing is free", () => {
-    const booked = shelter({ shelter_panels: [panel("a", { status: "booked" })], shelter_packages: [] });
-    assert.equal(summariseShelter(booked).status, "booked");
+  it("uses the shelter status, not leftover panel availability", () => {
     assert.equal(summariseShelter(shelter({ status: "under_maintenance" })).status, "under_maintenance");
-    assert.equal(summariseShelter(shelter({ shelter_panels: [], shelter_packages: [] })).fromPrice, null);
+    assert.equal(summariseShelter(shelter({ monthly_price: 0 })).price, null);
   });
 
-  it("filters by price and free faces", () => {
+  it("filters by the single package price and availability", () => {
     const sum = summariseShelter(shelter());
-    assert.equal(matchesShelterFilters(sum, { maxPrice: 12000 }), true);
-    assert.equal(matchesShelterFilters(sum, { maxPrice: 10000 }), false);
-    assert.equal(matchesShelterFilters({ ...sum, availablePanels: 0 }, { availableOnly: true }), false);
+    assert.equal(matchesShelterFilters(sum, { maxPrice: 150000 }), true);
+    assert.equal(matchesShelterFilters(sum, { maxPrice: 100000 }), false);
+    assert.equal(matchesShelterFilters({ ...sum, status: "under_maintenance" }, { availableOnly: true }), false);
   });
 });
 
 describe("shelterCartItems", () => {
-  it("offers individually sold panels and packages, not package-only panels", () => {
+  it("offers the whole bus stop as one enquiry line", () => {
     const items = shelterCartItems(shelter());
-    assert.deepEqual(items.map((i) => [i.id, i.kind]), [
-      ["front", "shelter_panel"],
-      ["rear", "shelter_panel"],
-      ["full", "shelter_package"],
-    ]);
-    const full = items[2];
-    assert.equal(full.area_sqft, 104);
-    assert.equal(full.width_ft, 0);
-    assert.equal(full.oneTimeCharges, 5000);
-    assert.equal(items[0].format, "Front panel");
+    assert.equal(items.length, 1);
+    assert.equal(items[0].id, "s1");
+    assert.equal(items[0].kind, "shelter");
+    assert.equal(items[0].monthlyRate, 150000);
+    assert.equal(items[0].oneTimeCharges, 2000);
+    assert.equal(items[0].format, "Bus stop advertising");
+    assert.equal(items[0].area_sqft, 104);
   });
 
   it("offers nothing for an inactive shelter", () => {
@@ -192,7 +197,7 @@ describe("shelterCartItems", () => {
 
 describe("mixed enquiry basket", () => {
   const hoarding: CartItem = { id: "h1", code: "GAS-NG-001", name: "Mopa", location: "Pernem", width_ft: 40, height_ft: 20, area_sqft: 800, monthlyRate: 100000 };
-  const items = [hoarding, ...shelterCartItems(shelter())];
+  const items = [hoarding, shelterCartItem(shelter())];
 
   it("treats items without a kind as hoardings (older saved baskets)", () => {
     assert.equal(isShelterItem(hoarding), false);
@@ -200,32 +205,47 @@ describe("mixed enquiry basket", () => {
   });
 
   it("splits ids for submit_enquiry", () => {
-    assert.deepEqual(enquiryItemIds(items), { hoarding_ids: ["h1"], panel_ids: ["front", "rear"], package_ids: ["full"] });
+    assert.deepEqual(enquiryItemIds(items), { hoarding_ids: ["h1"], shelter_ids: ["s1"], panel_ids: [], package_ids: [] });
   });
 
   it("totals hoardings and shelters separately and combined", () => {
     assert.deepEqual(cartTotals(items), {
       hoardingsMonthly: 100000,
-      sheltersMonthly: 15000 + 12000 + 28000,
-      monthly: 155000,
-      oneTime: 5000 + 5000,
+      sheltersMonthly: 150000,
+      monthly: 250000,
+      oneTime: 2000,
       hoardingCount: 1,
-      shelterCount: 3,
+      shelterCount: 1,
     });
   });
 
   it("describes shelter items in the WhatsApp message", () => {
     const text = buildEnquiryMessage({ sites: items });
-    assert.match(text, /2\. GAS-BS-001 – Porvorim \(Front panel\)/);
-    assert.match(text, /104 sq\.ft/);
+    assert.match(text, /2\. GAS-BS-001 – Porvorim \(Bus stop advertising\)/);
+    assert.match(text, /₹1,50,000\/month/);
   });
 });
 
 describe("shelter schemas", () => {
   const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const base = {
+    name: "Porvorim",
+    district: "North Goa",
+    lat: "",
+    lng: "",
+    maps_url: "",
+    status: "available",
+    monthly_price: "150000",
+    front_width_ft: "10",
+    front_height_ft: "4",
+    side_width_ft: "",
+    side_height_ft: "",
+    back_width_ft: "10",
+    back_height_ft: "4",
+  };
 
-  it("accepts an enquiry with only shelter spaces", () => {
-    const res = enquirySchema.safeParse({ company: "Acme", contact_name: "Asha", phone: "9876543210", email: "a@b.co", start_date: "", end_date: "", budget: "", panel_ids: [uuid(1)] });
+  it("accepts an enquiry with only a bus stop", () => {
+    const res = enquirySchema.safeParse({ company: "Acme", contact_name: "Asha", phone: "9876543210", email: "a@b.co", start_date: "", end_date: "", budget: "", shelter_ids: [uuid(1)] });
     assert.equal(res.success, true);
     assert.deepEqual(res.data?.hoarding_ids, []);
   });
@@ -237,11 +257,15 @@ describe("shelter schemas", () => {
   });
 
   it("requires both coordinates or neither on a shelter", () => {
-    const base = { name: "Porvorim", district: "North Goa", lat: "", lng: "", maps_url: "", status: "available" };
     assert.equal(busShelterSchema.safeParse(base).success, true);
     const half = busShelterSchema.safeParse({ ...base, lat: "15.5" });
     assert.equal(half.success, false);
     assert.equal(busShelterSchema.safeParse({ ...base, status: "booked" }).success, false);
+  });
+
+  it("requires both width and height for a display face", () => {
+    const half = busShelterSchema.safeParse({ ...base, front_height_ft: "" });
+    assert.equal(half.success, false);
   });
 
   it("parses panel charges and blanks", () => {
@@ -252,8 +276,8 @@ describe("shelter schemas", () => {
   });
 
   it("needs at least two panels in a package", () => {
-    const base = { name: "Full branding", kind: "full_branding", monthly_price: "28000" };
-    assert.equal(shelterPackageSchema.safeParse({ ...base, panel_ids: [uuid(1)] }).success, false);
-    assert.equal(shelterPackageSchema.safeParse({ ...base, panel_ids: [uuid(1), uuid(2)] }).success, true);
+    const pkgBase = { name: "Full branding", kind: "full_branding", monthly_price: "28000" };
+    assert.equal(shelterPackageSchema.safeParse({ ...pkgBase, panel_ids: [uuid(1)] }).success, false);
+    assert.equal(shelterPackageSchema.safeParse({ ...pkgBase, panel_ids: [uuid(1), uuid(2)] }).success, true);
   });
 });

@@ -22,7 +22,7 @@ export function addCartItems(items: CartItem[], more: CartItem[]) {
 }
 
 export function isShelterItem(item: Pick<CartItem, "kind">) {
-  return item.kind === "shelter_panel" || item.kind === "shelter_package";
+  return item.kind === "shelter" || item.kind === "shelter_panel" || item.kind === "shelter_package";
 }
 
 export function cartLinkLabel(count: number) {
@@ -34,6 +34,7 @@ export function cartLinkLabel(count: number) {
 export function enquiryItemIds(items: CartItem[]) {
   return {
     hoarding_ids: items.filter((i) => !isShelterItem(i)).map((i) => i.id),
+    shelter_ids: items.filter((i) => i.kind === "shelter").map((i) => i.id),
     panel_ids: items.filter((i) => i.kind === "shelter_panel").map((i) => i.id),
     package_ids: items.filter((i) => i.kind === "shelter_package").map((i) => i.id),
   };

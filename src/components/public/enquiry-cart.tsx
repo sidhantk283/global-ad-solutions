@@ -4,12 +4,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { MAX_ENQUIRY_ITEMS, addCartItems, syncCartItems } from "@/lib/cart";
 import type { HoardingStatus } from "@/lib/types";
 
-export type CartItemKind = "hoarding" | "shelter_panel" | "shelter_package";
+export type CartItemKind = "hoarding" | "shelter" | "shelter_panel" | "shelter_package";
 /** "partial" = a package where some panels are taken. */
 export type CartItemStatus = HoardingStatus | "partial";
 
 export interface CartItem {
-  /** Hoarding, shelter panel or shelter package id. */
+  /** Hoarding id, or the bus shelter / panel / package id. */
   id: string;
   /** Missing on baskets saved before bus shelters existed, which only held hoardings. */
   kind?: CartItemKind;

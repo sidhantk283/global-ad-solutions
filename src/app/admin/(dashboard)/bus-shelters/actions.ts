@@ -11,6 +11,8 @@ import { busShelterSchema, firstError, shelterPackageSchema, shelterPanelSchema 
 function revalidateShelters(shelterId?: string, code?: string) {
   revalidatePath("/admin/bus-shelters");
   revalidatePath("/bus-shelter-advertising");
+  revalidatePath("/advertising-media");
+  revalidatePath("/enquiry");
   revalidatePath("/");
   if (shelterId) revalidatePath(`/admin/bus-shelters/${shelterId}`);
   if (code) revalidatePath(`/bus-shelter-advertising/${code}`);
@@ -44,7 +46,7 @@ export async function saveShelter(id: string | null, input: unknown) {
   }, "Bus shelter saved");
 }
 
-/** Shelters are never deleted: archiving hides them everywhere but keeps panels, photos and enquiry history. */
+/** Shelters are never deleted: archiving hides them everywhere but keeps photos and enquiry history. */
 export async function archiveShelter(id: string) {
   return runAction(async () => {
     await assertAdmin();

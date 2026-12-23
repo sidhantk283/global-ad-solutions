@@ -35,6 +35,13 @@ type FormState = {
   maps_url: string;
   illumination: string;
   lighting_timings: string;
+  front_width_ft: string;
+  front_height_ft: string;
+  side_width_ft: string;
+  side_height_ft: string;
+  back_width_ft: string;
+  back_height_ft: string;
+  monthly_price: string;
   other_charges: string;
   other_charges_note: string;
   additional_notes: string;
@@ -67,6 +74,13 @@ function initialState(s?: BusShelter): FormState {
     maps_url: str(s?.maps_url),
     illumination: s?.illumination ?? "Non-lit",
     lighting_timings: str(s?.lighting_timings),
+    front_width_ft: str(s?.front_width_ft),
+    front_height_ft: str(s?.front_height_ft),
+    side_width_ft: str(s?.side_width_ft),
+    side_height_ft: str(s?.side_height_ft),
+    back_width_ft: str(s?.back_width_ft),
+    back_height_ft: str(s?.back_height_ft),
+    monthly_price: str(s?.monthly_price),
     other_charges: str(s?.other_charges),
     other_charges_note: str(s?.other_charges_note),
     additional_notes: str(s?.additional_notes),
@@ -130,7 +144,7 @@ export function ShelterForm({ shelter }: { shelter?: BusShelter }) {
         <Field label="Description" htmlFor="description" className="sm:col-span-2">
           <textarea id="description" rows={3} className="input" {...text("description")} />
         </Field>
-        <Field label="Shelter status" htmlFor="status" hint="Maintenance or inactive applies to every panel on this shelter">
+        <Field label="Availability" htmlFor="status" hint="Inactive hides the bus stop from the website">
           <select id="status" className="input" value={form.status} onChange={(e) => set("status", e.target.value as ShelterStatus)}>
             {SHELTER_STATUSES.map((s) => <option key={s} value={s}>{HOARDING_STATUS_META[s].label}</option>)}
           </select>
@@ -190,7 +204,28 @@ export function ShelterForm({ shelter }: { shelter?: BusShelter }) {
       </section>
 
       <section className="card grid gap-5 p-6 sm:grid-cols-2 lg:grid-cols-4">
-        <h2 className="font-display text-lg font-semibold sm:col-span-2 lg:col-span-4">Lighting & other charges</h2>
+        <h2 className="font-display text-lg font-semibold sm:col-span-2 lg:col-span-4">Display sizes</h2>
+        <p className="text-sm text-navy-500 sm:col-span-2 lg:col-span-4">
+          Enter width × height in feet. Leave a face blank if this bus stop does not have that display.
+        </p>
+        <Field label="Front display width (ft)" htmlFor="front_width_ft">
+          <input id="front_width_ft" type="number" step="0.01" min="0" className="input" {...text("front_width_ft")} />
+        </Field>
+        <Field label="Front display height (ft)" htmlFor="front_height_ft">
+          <input id="front_height_ft" type="number" step="0.01" min="0" className="input" {...text("front_height_ft")} />
+        </Field>
+        <Field label="Side display width (ft)" htmlFor="side_width_ft">
+          <input id="side_width_ft" type="number" step="0.01" min="0" className="input" {...text("side_width_ft")} />
+        </Field>
+        <Field label="Side display height (ft)" htmlFor="side_height_ft">
+          <input id="side_height_ft" type="number" step="0.01" min="0" className="input" {...text("side_height_ft")} />
+        </Field>
+        <Field label="Back panel width (ft)" htmlFor="back_width_ft">
+          <input id="back_width_ft" type="number" step="0.01" min="0" className="input" {...text("back_width_ft")} />
+        </Field>
+        <Field label="Back panel height (ft)" htmlFor="back_height_ft">
+          <input id="back_height_ft" type="number" step="0.01" min="0" className="input" {...text("back_height_ft")} />
+        </Field>
         <Field label="Lighting" htmlFor="illumination">
           <select id="illumination" className="input" {...text("illumination")}>
             {["Non-lit", "Lit", "Back-lit", "Front-lit"].map((o) => <option key={o}>{o}</option>)}
@@ -199,15 +234,19 @@ export function ShelterForm({ shelter }: { shelter?: BusShelter }) {
         <Field label="Lighting timings" htmlFor="lighting_timings" hint="Leave blank if not lit">
           <input id="lighting_timings" className="input" placeholder="6:30 pm – 11:00 pm" {...text("lighting_timings")} />
         </Field>
+      </section>
+
+      <section className="card grid gap-5 p-6 sm:grid-cols-2 lg:grid-cols-4">
+        <h2 className="font-display text-lg font-semibold sm:col-span-2 lg:col-span-4">Pricing</h2>
+        <Field label="Bus stop price (₹) *" htmlFor="monthly_price" hint="One total price for the whole advertising package">
+          <input id="monthly_price" type="number" min="0" step="100" required className="input" {...text("monthly_price")} />
+        </Field>
         <Field label="Other charges (₹, one-time)" htmlFor="other_charges" hint="Shelter-wide, e.g. permission fee. Blank = none">
           <input id="other_charges" type="number" min="0" step="100" className="input" {...text("other_charges")} />
         </Field>
-        <Field label="What the other charges cover" htmlFor="other_charges_note">
+        <Field label="What the other charges cover" htmlFor="other_charges_note" className="sm:col-span-2">
           <input id="other_charges_note" className="input" placeholder="Panchayat fee" {...text("other_charges_note")} />
         </Field>
-        <p className="text-sm text-navy-500 sm:col-span-2 lg:col-span-4">
-          Panel prices, installation and printing charges are set on each panel and package below.
-        </p>
       </section>
 
       <section className="card grid gap-5 p-6 sm:grid-cols-2 lg:grid-cols-4">

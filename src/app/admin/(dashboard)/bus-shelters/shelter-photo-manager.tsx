@@ -2,27 +2,38 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ImagePlus, Star, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/misc";
 import { PHOTO_BUCKET } from "@/lib/env";
 import { resizeToJpeg } from "@/lib/image-resize";
-import { PHOTO_VIEW_LABELS, panelLabel } from "@/lib/shelters";
+import { PHOTO_VIEW_LABELS } from "@/lib/shelters";
 import { createClient } from "@/lib/supabase/client";
-import { SHELTER_PHOTO_VIEWS, type BusShelterPhoto, type ShelterPanel, type ShelterPhotoView } from "@/lib/types";
+import { SHELTER_PHOTO_VIEWS, type BusShelterPhoto, type ShelterPhotoView } from "@/lib/types";
 import { addShelterPhoto, deleteShelterPhoto, reorderShelterPhotos, tagShelterPhoto } from "./actions";
-import { IconBtn } from "./panel-manager";
+
+function IconBtn({ label, onClick, children, danger }: { label: string; onClick: () => void; children: ReactNode; danger?: boolean }) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      className={`rounded-md p-1.5 ${danger ? "text-rose-600 hover:bg-rose-50" : "text-navy-500 hover:bg-navy-50 hover:text-navy-900"}`}
+    >
+      {children}
+    </button>
+  );
+}
 
 export function ShelterPhotoManager({
   shelterId,
   photos,
-  panels,
   canEdit,
 }: {
   shelterId: string;
   photos: BusShelterPhoto[];
-  panels: ShelterPanel[];
   canEdit: boolean;
 }) {
   const router = useRouter();
@@ -30,7 +41,6 @@ export function ShelterPhotoManager({
   const [busy, setBusy] = useState(false);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const livePanels = panels.filter((p) => !p.archived_at);
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
@@ -77,10 +87,10 @@ export function ShelterPhotoManager({
     reorder([id, ...ids]);
   }
 
-  function tag(photo: BusShelterPhoto, view: ShelterPhotoView, panelId: string | null) {
+  function tag(photo: BusShelterPhoto, view: ShelterPhotoView) {
     setError(null);
     startTransition(async () => {
-      const res = await tagShelterPhoto(photo.id, view, panelId);
+      const res = await tagShelterPhoto(photo.id, view, null);
       if (!res.ok) setError(res.error);
       router.refresh();
     });
@@ -101,7 +111,7 @@ export function ShelterPhotoManager({
         <div>
           <h2 className="font-display text-lg font-semibold">Photographs</h2>
           <p className="text-xs text-navy-500">
-            First photo is the cover. Tag each photo as a front, side, back, panel close-up or night view, and link close-ups to their panel.
+            First photo is the cover. Tag each photo as a front, side, back, panel close-up or night view.
           </p>
         </div>
         {canEdit ? (
@@ -127,25 +137,14 @@ export function ShelterPhotoManager({
               </div>
               {canEdit ? (
                 <figcaption className="space-y-2 p-2">
-                  <div className="grid grid-cols-2 gap-2">
-                    <select
-                      aria-label="Photo view"
-                      className="input py-1 text-xs"
-                      value={p.view}
-                      onChange={(e) => tag(p, e.target.value as ShelterPhotoView, p.panel_id)}
-                    >
-                      {SHELTER_PHOTO_VIEWS.map((v) => <option key={v} value={v}>{PHOTO_VIEW_LABELS[v]}</option>)}
-                    </select>
-                    <select
-                      aria-label="Linked panel"
-                      className="input py-1 text-xs"
-                      value={p.panel_id ?? ""}
-                      onChange={(e) => tag(p, p.view, e.target.value || null)}
-                    >
-                      <option value="">No panel</option>
-                      {livePanels.map((x) => <option key={x.id} value={x.id}>{panelLabel(x)}</option>)}
-                    </select>
-                  </div>
+                  <select
+                    aria-label="Photo view"
+                    className="input py-1 text-xs"
+                    value={p.view}
+                    onChange={(e) => tag(p, e.target.value as ShelterPhotoView)}
+                  >
+                    {SHELTER_PHOTO_VIEWS.map((v) => <option key={v} value={v}>{PHOTO_VIEW_LABELS[v]}</option>)}
+                  </select>
                   <div className="flex items-center justify-between gap-1">
                     <div className="flex gap-1">
                       {i > 0 ? <IconBtn label="Move left" onClick={() => move(i, -1)}><ArrowLeft className="size-3.5" /></IconBtn> : null}

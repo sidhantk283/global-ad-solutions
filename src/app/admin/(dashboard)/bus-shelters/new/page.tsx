@@ -10,7 +10,7 @@ export default async function NewShelterPage() {
   if (!session.canEdit) redirect("/admin/bus-shelters");
   return (
     <>
-      <PageHeader title="Add bus shelter" description="Panels, packages and photos can be added after the shelter is created." />
+      <PageHeader title="Add bus shelter" description="Set the front, side and back display sizes and one total package price. Photos can be added after the shelter is created." />
       <ShelterForm />
     </>
   );

@@ -1,4 +1,5 @@
 import type { CartItem } from "@/components/public/enquiry-cart";
+import { formatSize } from "@/lib/format";
 import type {
   BusShelter,
   HoardingStatus,
@@ -31,6 +32,12 @@ export const PHOTO_VIEW_LABELS: Record<ShelterPhotoView, string> = {
   night: "Night view",
   other: "Photo",
 };
+
+export const SHELTER_DISPLAY_FACES = [
+  { key: "front", label: "Front display", width: "front_width_ft", height: "front_height_ft" },
+  { key: "side", label: "Side display", width: "side_width_ft", height: "side_height_ft" },
+  { key: "back", label: "Back panel", width: "back_width_ft", height: "back_height_ft" },
+] as const;
 
 export function panelLabel(p: Pick<ShelterPanel, "face" | "label">) {
   const base = PANEL_FACE_LABELS[p.face];
@@ -72,50 +79,70 @@ export function packageArea(pkg: Pick<ShelterPackage, "panel_ids">, panels: Shel
   return packagePanels(pkg, panels).reduce((s, p) => s + p.area_sqft, 0);
 }
 
+export interface ShelterDisplayFace {
+  key: "front" | "side" | "back";
+  label: string;
+  width_ft: number;
+  height_ft: number;
+  area_sqft: number;
+}
+
+type ShelterSizes = Pick<
+  BusShelter,
+  "front_width_ft" | "front_height_ft" | "side_width_ft" | "side_height_ft" | "back_width_ft" | "back_height_ft"
+>;
+
+/** Front, side and back faces that have both dimensions recorded. */
+export function shelterDisplayFaces(s: ShelterSizes): ShelterDisplayFace[] {
+  return SHELTER_DISPLAY_FACES.flatMap((face) => {
+    const width = s[face.width];
+    const height = s[face.height];
+    if (width == null || height == null || width <= 0 || height <= 0) return [];
+    return [{ key: face.key, label: face.label, width_ft: width, height_ft: height, area_sqft: width * height }];
+  });
+}
+
+export function shelterDisplayArea(s: ShelterSizes) {
+  return shelterDisplayFaces(s).reduce((sum, face) => sum + face.area_sqft, 0);
+}
+
+export function formatShelterFace(face: Pick<ShelterDisplayFace, "width_ft" | "height_ft">) {
+  return formatSize(face.width_ft, face.height_ft);
+}
+
 export interface ShelterSummary {
-  panelCount: number;
-  availablePanels: number;
-  /** Lowest monthly price among individually sold panels and packages. */
-  fromPrice: number | null;
-  backlit: boolean;
+  /** Faces with recorded sizes. */
+  faces: ShelterDisplayFace[];
+  area: number;
+  /** Single package price; null when the admin has not set one yet. */
+  price: number | null;
   /** One status for map pins and cards. */
   status: HoardingStatus;
 }
 
-/** Panels customers can see: not archived and not switched off. */
+/** Panels customers can see: not archived and not switched off. Kept for enquiry history. */
 export function publicPanels(s: Pick<ShelterWithDetails, "shelter_panels">) {
   return livePanels(s).filter((p) => p.status !== "inactive");
 }
 
 export function summariseShelter(s: ShelterWithDetails): ShelterSummary {
-  const panels = publicPanels(s);
-  const statuses = panels.map((p) => effectivePanelStatus(s, p));
-  const prices = [
-    ...panels.filter((p) => p.sold_individually).map((p) => p.monthly_price),
-    ...livePackages(s).filter((k) => packagePanels(k, livePanels(s)).length).map((k) => k.monthly_price),
-  ];
-  const availablePanels = statuses.filter((x) => x === "available").length;
+  const faces = shelterDisplayFaces(s);
   let status: HoardingStatus;
   if (s.status === "inactive") status = "inactive";
   else if (s.status === "under_maintenance") status = "under_maintenance";
-  else if (availablePanels > 0) status = "available";
-  else if (statuses.includes("reserved")) status = "reserved";
-  else if (statuses.includes("booked")) status = "booked";
-  else if (statuses.length) status = "under_maintenance";
-  else status = "inactive";
+  else status = "available";
   return {
-    panelCount: panels.length,
-    availablePanels,
-    fromPrice: prices.length ? Math.min(...prices) : null,
-    backlit: panels.some((p) => p.backlit),
+    faces,
+    area: faces.reduce((sum, face) => sum + face.area_sqft, 0),
+    price: s.monthly_price > 0 ? s.monthly_price : null,
     status,
   };
 }
 
-/** Price and availability filters, which depend on panels and so run after the database query. */
+/** Price and availability filters, which run after the database query. */
 export function matchesShelterFilters(summary: ShelterSummary, f: { maxPrice?: number; availableOnly?: boolean }) {
-  if (f.maxPrice != null && (summary.fromPrice == null || summary.fromPrice > f.maxPrice)) return false;
-  if (f.availableOnly && summary.availablePanels === 0) return false;
+  if (f.maxPrice != null && (summary.price == null || summary.price > f.maxPrice)) return false;
+  if (f.availableOnly && summary.status !== "available") return false;
   return true;
 }
 
@@ -169,11 +196,29 @@ export function packageCartItem(s: ShelterWithDetails, pkg: ShelterPackage): Car
   };
 }
 
+/** The whole bus stop as one enquiry line, priced as a single package. */
+export function shelterCartItem(s: ShelterWithDetails): CartItem {
+  const summary = summariseShelter(s);
+  const front = summary.faces.find((f) => f.key === "front") ?? summary.faces[0];
+  return {
+    id: s.id,
+    kind: "shelter",
+    code: s.code,
+    name: s.name,
+    format: "Bus stop advertising",
+    location: shelterLocation(s),
+    width_ft: front?.width_ft ?? 0,
+    height_ft: front?.height_ft ?? 0,
+    area_sqft: summary.area,
+    monthlyRate: s.monthly_price,
+    oneTimeCharges: s.other_charges ?? 0,
+    status: summary.status,
+    photo: coverPhoto(s),
+  };
+}
+
 /** Everything in this shelter a customer can currently put in an enquiry. */
 export function shelterCartItems(s: ShelterWithDetails): CartItem[] {
   if (s.status === "inactive") return [];
-  return [
-    ...publicPanels(s).filter((p) => p.sold_individually).map((p) => panelCartItem(s, p)),
-    ...livePackages(s).filter((k) => packagePanels(k, livePanels(s)).length).map((k) => packageCartItem(s, k)),
-  ];
+  return [shelterCartItem(s)];
 }

@@ -24,6 +24,19 @@ await db.exec(`
 `);
 
 for (const m of migrations) {
+  if (m.name.startsWith("0007")) {
+    // Shelter created under the panel model: 0007 should copy sizes and the full-branding price.
+    await db.exec(`
+      insert into public.bus_shelters (id, code, name, district) values
+        ('aaaaaaaa-0007-4000-8000-000000000001', 'GAS-BS-900', 'Backfill stop', 'North Goa');
+      insert into public.shelter_panels (shelter_id, face, width_ft, height_ft, monthly_price, sort_order) values
+        ('aaaaaaaa-0007-4000-8000-000000000001', 'front', 8, 4, 9000, 0),
+        ('aaaaaaaa-0007-4000-8000-000000000001', 'left', 3, 5, 4000, 1),
+        ('aaaaaaaa-0007-4000-8000-000000000001', 'rear', 8, 4, 7000, 2);
+      insert into public.shelter_packages (shelter_id, name, kind, monthly_price) values
+        ('aaaaaaaa-0007-4000-8000-000000000001', 'Full shelter branding', 'full_branding', 150000);
+    `);
+  }
   if (m.name.startsWith("0005")) {
     // Pre-Stage-2 data: old-style IDs and the retired "temporarily unavailable" status.
     await db.exec(`
@@ -308,5 +321,32 @@ await expectFail("archived shelter cannot be enquired", () =>
 const hoardingCodeAfter = await as("authenticated", ADMIN, `insert into public.hoardings (name, district, width_ft, height_ft, monthly_price) values ('After shelters', 'North Goa', 1, 1, 1) returning code`);
 if (!/^GAS-NG-\d{3}$/.test(hoardingCodeAfter.rows[0].code)) throw new Error("hoarding codes still work");
 ok("archived shelters disappear from the public site and enquiries; hoarding IDs unaffected");
+
+// 0007: one package price and front/side/back sizes on the shelter itself
+const backfill = await db.query(`select front_width_ft, front_height_ft, side_width_ft, side_height_ft, back_width_ft, back_height_ft, monthly_price
+  from public.bus_shelters where code = 'GAS-BS-900'`);
+if (
+  Number(backfill.rows[0].front_width_ft) !== 8 || Number(backfill.rows[0].front_height_ft) !== 4
+  || Number(backfill.rows[0].side_width_ft) !== 3 || Number(backfill.rows[0].side_height_ft) !== 5
+  || Number(backfill.rows[0].back_width_ft) !== 8 || Number(backfill.rows[0].back_height_ft) !== 4
+  || Number(backfill.rows[0].monthly_price) !== 150000
+) throw new Error(`shelter backfill: ${JSON.stringify(backfill.rows[0])}`);
+ok("0007 copies panel sizes and the full-branding package price onto the shelter");
+
+const priced = await as("authenticated", SALES, `insert into public.bus_shelters (name, district, front_width_ft, front_height_ft, side_width_ft, side_height_ft, back_width_ft, back_height_ft, monthly_price) values ('Priced stop', 'South Goa', 6, 3, 2, 4, 6, 3, 150000) returning id, monthly_price`);
+await expectFail("a display face needs both width and height", () =>
+  as("authenticated", SALES, `update public.bus_shelters set front_width_ft = 5, front_height_ft = null where id = $1`, [priced.rows[0].id]), /check constraint|bus_shelters_front_size/);
+const anonPrice = await as("anon", null, `update public.bus_shelters set monthly_price = 1 where id = $1 returning id`, [priced.rows[0].id]).catch((e) => e);
+if (!(anonPrice instanceof Error) && anonPrice.rows.length) throw new Error("anon changed a shelter price");
+const stillPriced = await db.query(`select monthly_price from public.bus_shelters where id = $1`, [priced.rows[0].id]);
+if (Number(stillPriced.rows[0].monthly_price) !== 150000) throw new Error("anon price update leaked");
+const shelterEnq = await as("anon", null,
+  `select public.submit_enquiry('Stop Co', 'Neha', '9876500001', 'n@s.co', null, null, null, '', null, null, null, array[$1::uuid]) as code`,
+  [priced.rows[0].id]);
+const shelterLine = await db.query(`select label, monthly_rate, panel_id, package_id from public.enquiry_shelter_items i join public.enquiries e on e.id = i.enquiry_id where e.code = $1`, [shelterEnq.rows[0].code]);
+if (shelterLine.rows.length !== 1 || shelterLine.rows[0].label !== "Bus stop advertising" || Number(shelterLine.rows[0].monthly_rate) !== 150000 || shelterLine.rows[0].panel_id || shelterLine.rows[0].package_id) {
+  throw new Error(`shelter enquiry line: ${JSON.stringify(shelterLine.rows[0])}`);
+}
+ok("a bus stop can be enquired as one package at the shelter price");
 
 console.log(process.exitCode ? "\nSOME CHECKS FAILED" : "\nALL CHECKS PASSED");

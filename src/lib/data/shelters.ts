@@ -37,6 +37,13 @@ export function normaliseShelter(row: Record<string, unknown>): ShelterWithDetai
     ...row,
     lat: num(row.lat),
     lng: num(row.lng),
+    front_width_ft: num(row.front_width_ft),
+    front_height_ft: num(row.front_height_ft),
+    side_width_ft: num(row.side_width_ft),
+    side_height_ft: num(row.side_height_ft),
+    back_width_ft: num(row.back_width_ft),
+    back_height_ft: num(row.back_height_ft),
+    monthly_price: Number(row.monthly_price ?? 0),
     other_charges: num(row.other_charges),
     shelter_panels: panels,
     shelter_packages: packages,
@@ -70,7 +77,7 @@ export function parseShelterFilters(sp: Record<string, string | string[] | undef
 /**
  * Public callers get published, non-archived, non-inactive shelters. Staff (`includeUnpublished`) also get
  * unpublished and inactive ones; archived shelters only appear with `filters.archived`.
- * Price and availability filters depend on panels, so callers apply them with `matchesShelterFilters`.
+ * Price and availability filters depend on the shelter package, so callers apply them with `matchesShelterFilters`.
  */
 export async function listShelters(filters: ShelterFilters = {}, opts: { includeUnpublished?: boolean } = {}) {
   const supabase = await createClient();

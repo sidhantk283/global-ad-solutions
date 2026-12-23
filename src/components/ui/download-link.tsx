@@ -3,7 +3,15 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { Loader2, X } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
-import { downloadErrorMessage, filenameFromDisposition, isErrorContentType } from "@/lib/download";
+import {
+  downloadErrorMessage,
+  ensureDownloadFilename,
+  fallbackDownloadFilename,
+  filenameFromDisposition,
+  isAppleTouchDevice,
+  isErrorContentType,
+  looksLikeDownload,
+} from "@/lib/download";
 
 type Variant = Parameters<typeof buttonClass>[0];
 type Size = Parameters<typeof buttonClass>[1];
@@ -41,9 +49,16 @@ export function DownloadLink({
         const body = await res.text().catch(() => "");
         throw new Error(downloadErrorMessage(res.status, type, body));
       }
-      const blob = await res.blob();
-      if (blob.size === 0) throw new Error("The server returned an empty file. Please try again.");
-      saveBlob(blob, filenameFromDisposition(res.headers.get("Content-Disposition")) ?? href.split("/").filter(Boolean).slice(-2).join("."));
+      const buffer = await res.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      if (!looksLikeDownload(bytes, type)) throw new Error("The server returned a damaged file. Please try again.");
+      const filename = ensureDownloadFilename(
+        filenameFromDisposition(res.headers.get("Content-Disposition")) ?? fallbackDownloadFilename(href),
+        type,
+        href,
+      );
+      const blob = new Blob([buffer], { type: type || "application/octet-stream" });
+      await saveBlob(blob, filename);
     } catch (err) {
       setError(err instanceof TypeError ? "Network error — check your connection and try again." : (err as Error).message);
     } finally {
@@ -52,7 +67,7 @@ export function DownloadLink({
   }
 
   return (
-    <span className="relative inline-flex">
+    <span className="inline-flex flex-col items-stretch gap-2">
       <a href={href} onClick={onClick} aria-busy={busy} className={buttonClass(variant, size, className)}>
         {busy ? (
           <>
@@ -63,7 +78,7 @@ export function DownloadLink({
         )}
       </a>
       {error ? (
-        <span role="alert" className="absolute top-full right-0 z-20 mt-2 flex w-72 items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-left text-xs text-rose-800 shadow-lg">
+        <span role="alert" className="flex w-72 max-w-[calc(100vw-2rem)] items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-left text-xs text-rose-800 shadow-lg">
           <span className="flex-1">{error}</span>
           <button type="button" onClick={() => setError(null)} aria-label="Dismiss" className="text-rose-500 hover:text-rose-800">
             <X className="size-3.5" />
@@ -74,8 +89,28 @@ export function DownloadLink({
   );
 }
 
-function saveBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
+async function saveBlob(blob: Blob, filename: string) {
+  const file = new File([blob], filename, { type: blob.type || "application/octet-stream" });
+  const apple = isAppleTouchDevice(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
+
+  // iOS ignores the download attribute on blob URLs after an async fetch, so open the file instead.
+  if (apple) {
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: filename });
+        return;
+      } catch (err) {
+        if ((err as Error).name === "AbortError") return;
+      }
+    }
+    const url = URL.createObjectURL(file);
+    const opened = window.open(url, "_blank", "noopener");
+    if (!opened) window.location.assign(url);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return;
+  }
+
+  const url = URL.createObjectURL(file);
   const a = document.createElement("a");
   if (!("download" in a)) {
     window.location.assign(url);

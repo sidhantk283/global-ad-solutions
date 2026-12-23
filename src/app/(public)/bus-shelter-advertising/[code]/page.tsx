@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { ArrowLeft, Check, ExternalLink, Lightbulb, MapPin, MessageCircle, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ExternalLink, MapPin, MessageCircle, ShieldCheck } from "lucide-react";
 import { HoardingMap } from "@/components/map/hoarding-map";
 import { AddToEnquiryButton } from "@/components/public/cart-button";
 import { PhotoGallery } from "@/components/public/photo-gallery";
 import { ShelterCard } from "@/components/public/shelter-card";
-import { AvailabilityBadge, HoardingStatusBadge } from "@/components/ui/badges";
+import { HoardingStatusBadge } from "@/components/ui/badges";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { DetailRow } from "@/components/ui/misc";
 import { BRAND } from "@/lib/brand";
@@ -18,18 +18,9 @@ import { googleMapsUrl } from "@/lib/hoarding-view";
 import { isPermissionVerified, permissionState } from "@/lib/permissions";
 import {
   PHOTO_VIEW_LABELS,
-  effectivePanelStatus,
-  isPackageAvailable,
-  livePackages,
-  livePanels,
-  oneTimeCharges,
-  packageArea,
-  packageCartItem,
-  packagePanels,
-  panelCartItem,
-  panelLabel,
-  publicPanels,
+  shelterCartItem,
   shelterCoverPhoto,
+  shelterDisplayFaces,
   shelterLocation,
   summariseShelter,
 } from "@/lib/shelters";
@@ -57,16 +48,15 @@ export default async function ShelterDetailPage({ params }: PageProps<"/bus-shel
   const [settings, all] = await Promise.all([getSettings(), listShelters()]);
   const today = todayISO();
   const summary = summariseShelter(shelter);
-  const panels = publicPanels(shelter);
-  const allPanels = livePanels(shelter);
-  const packages = livePackages(shelter).filter((k) => packagePanels(k, allPanels).length);
+  const faces = shelterDisplayFaces(shelter);
   const verified = isPermissionVerified(shelter, today);
   const permState = permissionState(shelter, today);
   const mapsUrl = googleMapsUrl(shelter);
+  const cartItem = shelterCartItem(shelter);
   const photos = shelter.bus_shelter_photos.map((p) => ({
     ...p,
     kind: p.view === "night" ? "night" : "day",
-    badge: p.panel_id ? panelLabel(allPanels.find((x) => x.id === p.panel_id) ?? { face: "other", label: "" }) : PHOTO_VIEW_LABELS[p.view],
+    badge: PHOTO_VIEW_LABELS[p.view],
   }));
 
   const nearby =
@@ -91,81 +81,23 @@ export default async function ShelterDetailPage({ params }: PageProps<"/bus-shel
         <div className="space-y-10">
           <PhotoGallery photos={photos} alt={`${shelter.name} bus shelter`} />
 
-          <section id="panels" className="scroll-mt-24">
-            <h2 className="font-display text-2xl font-semibold">Advertising panels</h2>
-            <p className="mt-1 text-sm text-navy-500">Pick individual faces, or a package below. Prices are per month and exclude GST.</p>
-            {panels.length === 0 ? (
-              <p className="mt-4 text-sm text-navy-500">Panel details coming soon. Ask us on WhatsApp.</p>
+          <section>
+            <h2 className="font-display text-2xl font-semibold">Display sizes</h2>
+            <p className="mt-1 text-sm text-navy-500">Front, side and back advertising faces for this bus stop. One package price covers the whole shelter.</p>
+            {faces.length === 0 ? (
+              <p className="mt-4 text-sm text-navy-500">Display sizes coming soon. Ask us on WhatsApp.</p>
             ) : (
-              <div className="mt-4 overflow-x-auto rounded-2xl border border-navy-100 bg-white">
-                <table className="table-base">
-                  <thead>
-                    <tr><th>Face</th><th>Size</th><th className="text-right">Monthly</th><th className="text-right">One-time</th><th>Availability</th><th /></tr>
-                  </thead>
-                  <tbody>
-                    {panels.map((p) => {
-                      const status = effectivePanelStatus(shelter, p);
-                      return (
-                        <tr key={p.id}>
-                          <td>
-                            <p className="font-semibold">{panelLabel(p)}</p>
-                            {p.backlit ? <p className="inline-flex items-center gap-1 text-xs text-navy-500"><Lightbulb className="size-3" /> Backlit</p> : null}
-                          </td>
-                          <td className="whitespace-nowrap text-navy-600">
-                            {formatSize(p.width_ft, p.height_ft)}
-                            <span className="block text-xs text-navy-400">{formatNumber(p.area_sqft)} sq.ft</span>
-                          </td>
-                          <td className="text-right font-medium whitespace-nowrap">{p.sold_individually ? formatINR(p.monthly_price) : "—"}</td>
-                          <td className="text-right text-xs whitespace-nowrap text-navy-500">{oneTimeCharges(p) ? formatINR(oneTimeCharges(p)) : "—"}</td>
-                          <td><HoardingStatusBadge status={status} /></td>
-                          <td className="text-right">
-                            {!p.sold_individually ? (
-                              <span className="text-xs text-navy-400">Package only</span>
-                            ) : status === "inactive" ? null : (
-                              <AddToEnquiryButton item={panelCartItem(shelter, p)} size="sm" />
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                {faces.map((face) => (
+                  <div key={face.key} className="card p-5">
+                    <p className="eyebrow">{face.label}</p>
+                    <p className="mt-2 font-display text-xl font-semibold">{formatSize(face.width_ft, face.height_ft)}</p>
+                    <p className="mt-1 text-xs text-navy-400">{formatNumber(face.area_sqft)} sq.ft</p>
+                  </div>
+                ))}
               </div>
             )}
-            <p className="mt-2 text-xs text-navy-400">One-time charges cover installation and printing where they apply.</p>
           </section>
-
-          {packages.length ? (
-            <section>
-              <h2 className="font-display text-2xl font-semibold">Packages</h2>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                {packages.map((k) => {
-                  const included = packagePanels(k, allPanels);
-                  const available = isPackageAvailable(shelter, k, allPanels);
-                  return (
-                    <div key={k.id} className="card flex flex-col p-5">
-                      <div className="flex items-start justify-between gap-3">
-                        <h3 className="font-display text-lg font-semibold">{k.name}</h3>
-                        <AvailabilityBadge status={available ? "available" : "partial"} />
-                      </div>
-                      {k.description ? <p className="mt-1 text-sm text-navy-600">{k.description}</p> : null}
-                      <ul className="mt-3 space-y-1 text-sm text-navy-700">
-                        {included.map((p) => (
-                          <li key={p.id} className="flex items-center gap-1.5"><Check className="size-3.5 text-emerald-600" /> {panelLabel(p)} · {formatSize(p.width_ft, p.height_ft)}</li>
-                        ))}
-                      </ul>
-                      <p className="mt-2 text-xs text-navy-500">{formatNumber(packageArea(k, allPanels))} sq.ft in total{oneTimeCharges(k) ? ` · ${formatINR(oneTimeCharges(k))} one-time` : ""}</p>
-                      {!available ? <p className="mt-1 text-xs text-navy-500">Some of these faces aren&rsquo;t free right now; you can still ask about later dates.</p> : null}
-                      <div className="mt-auto flex items-end justify-between gap-3 pt-4">
-                        <p className="font-display text-xl font-semibold">{formatINR(k.monthly_price)}<span className="text-sm font-normal text-navy-400"> /month</span></p>
-                        <AddToEnquiryButton item={packageCartItem(shelter, k)} size="sm" />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          ) : null}
 
           <section>
             <h2 className="font-display text-2xl font-semibold">About this shelter</h2>
@@ -224,10 +156,10 @@ export default async function ShelterDetailPage({ params }: PageProps<"/bus-shel
             </p>
 
             <div className="mt-6 rounded-xl bg-navy-50 p-4">
-              <p className="text-xs tracking-wide text-navy-500 uppercase">From</p>
+              <p className="text-xs tracking-wide text-navy-500 uppercase">Package price</p>
               <p className="mt-1 font-display text-3xl font-semibold">
-                {summary.fromPrice != null ? formatINR(summary.fromPrice) : "On request"}
-                {summary.fromPrice != null ? <span className="text-base font-normal text-navy-400"> /month</span> : null}
+                {summary.price != null ? formatINR(summary.price) : "On request"}
+                {summary.price != null ? <span className="text-base font-normal text-navy-400"> /month</span> : null}
               </p>
               <p className="mt-1 text-xs text-navy-500">
                 + {formatNumber(settings.default_gst_percent)}% GST
@@ -238,10 +170,12 @@ export default async function ShelterDetailPage({ params }: PageProps<"/bus-shel
             <dl className="mt-6">
               <DetailRow label="District / village">{shelterLocation(shelter)}</DetailRow>
               <DetailRow label="Road / highway">{shelter.road || "—"}</DetailRow>
-              <DetailRow label="Advertising faces">{summary.availablePanels} of {summary.panelCount} available</DetailRow>
+              {faces.map((face) => (
+                <DetailRow key={face.key} label={face.label}>{formatSize(face.width_ft, face.height_ft)}</DetailRow>
+              ))}
+              {summary.area > 0 ? <DetailRow label="Total display area">{formatNumber(summary.area)} sq.ft</DetailRow> : null}
               <DetailRow label="Lighting">
                 {shelter.illumination || "—"}
-                {summary.backlit ? " · backlit panels" : ""}
                 {shelter.lighting_timings ? <span className="block text-xs text-navy-500">{shelter.lighting_timings}</span> : null}
               </DetailRow>
               {shelter.lat != null && shelter.lng != null ? (
@@ -260,7 +194,7 @@ export default async function ShelterDetailPage({ params }: PageProps<"/bus-shel
             </dl>
 
             <div className="mt-6 space-y-2">
-              <a href="#panels" className={buttonClass("gold", "lg", "w-full")}>Choose panels</a>
+              <AddToEnquiryButton item={cartItem} size="lg" block />
               <ButtonLink href="/enquiry" variant="outline" className="w-full">Go to my enquiry</ButtonLink>
               {settings.whatsapp_number ? (
                 <a href={whatsappLink(settings.whatsapp_number, waText)} target="_blank" rel="noopener noreferrer" className={buttonClass("ghost", "md", "w-full")}>

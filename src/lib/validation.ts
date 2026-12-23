@@ -39,6 +39,7 @@ export const enquirySchema = z
     budget: optionalNumber,
     requirements: z.string().trim().max(4000).default(""),
     hoarding_ids: z.array(z.uuid()).max(50).default([]),
+    shelter_ids: z.array(z.uuid()).max(50).default([]),
     panel_ids: z.array(z.uuid()).max(50).default([]),
     package_ids: z.array(z.uuid()).max(50).default([]),
     website: z.string().max(0).optional(), // honeypot
@@ -47,11 +48,11 @@ export const enquirySchema = z
     message: "End date must be after start date",
     path: ["end_date"],
   })
-  .refine((d) => d.hoarding_ids.length + d.panel_ids.length + d.package_ids.length > 0, {
+  .refine((d) => d.hoarding_ids.length + d.shelter_ids.length + d.panel_ids.length + d.package_ids.length > 0, {
     message: "Select at least one advertising space",
     path: ["hoarding_ids"],
   })
-  .refine((d) => d.hoarding_ids.length + d.panel_ids.length + d.package_ids.length <= 50, {
+  .refine((d) => d.hoarding_ids.length + d.shelter_ids.length + d.panel_ids.length + d.package_ids.length <= 50, {
     message: "Select at most 50 advertising spaces",
     path: ["hoarding_ids"],
   });
@@ -100,6 +101,22 @@ const permissionFields = {
 
 const optionalCharge = optionalNumber.optional().transform((v) => v || null);
 
+const optionalSize = optionalNumber.refine((v) => v === null || v > 0, "Size must be greater than 0");
+
+function pairedSize(
+  data: { [k: string]: unknown },
+  widthKey: string,
+  heightKey: string,
+  ctx: { addIssue: (issue: { code: "custom"; message: string; path: (string | number)[] }) => void },
+  label: string,
+) {
+  const width = data[widthKey] as number | null;
+  const height = data[heightKey] as number | null;
+  if ((width === null) !== (height === null)) {
+    ctx.addIssue({ code: "custom", message: `Enter both width and height for the ${label}, or leave both blank`, path: [heightKey] });
+  }
+}
+
 export const busShelterSchema = z.object({
   code: z.string().trim().max(30).regex(/^[A-Za-z0-9-]*$/, "Use letters, numbers and dashes only").default(""),
   name: z.string().trim().min(2, "Bus stop name is required").max(200),
@@ -118,6 +135,13 @@ export const busShelterSchema = z.object({
   maps_url: z.url("Enter a valid URL").or(z.literal("")).transform((v) => v || null),
   illumination: z.string().trim().max(50).default("Non-lit"),
   lighting_timings: z.string().trim().max(100).default(""),
+  front_width_ft: optionalSize,
+  front_height_ft: optionalSize,
+  side_width_ft: optionalSize,
+  side_height_ft: optionalSize,
+  back_width_ft: optionalSize,
+  back_height_ft: optionalSize,
+  monthly_price: z.coerce.number().min(0, "Price must be 0 or more"),
   other_charges: optionalCharge,
   other_charges_note: z.string().trim().max(200).default(""),
   additional_notes: z.string().trim().max(2000).default(""),
@@ -125,7 +149,12 @@ export const busShelterSchema = z.object({
   status: z.enum(SHELTER_STATUSES),
   is_featured: z.boolean().default(false),
   is_published: z.boolean().default(true),
-}).refine((d) => (d.lat === null) === (d.lng === null), { message: "Enter both latitude and longitude, or neither", path: ["lng"] });
+}).refine((d) => (d.lat === null) === (d.lng === null), { message: "Enter both latitude and longitude, or neither", path: ["lng"] })
+  .superRefine((d, ctx) => {
+    pairedSize(d, "front_width_ft", "front_height_ft", ctx, "front display");
+    pairedSize(d, "side_width_ft", "side_height_ft", ctx, "side display");
+    pairedSize(d, "back_width_ft", "back_height_ft", ctx, "back panel");
+  });
 
 export const shelterPanelSchema = z.object({
   face: z.enum(PANEL_FACES),

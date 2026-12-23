@@ -2,7 +2,7 @@ import type { CartItem } from "@/components/public/enquiry-cart";
 import { formatINR } from "@/lib/format";
 import { locationLabel, primaryPhoto, toCartItem } from "@/lib/hoarding-view";
 import { effectiveMonthlyRate } from "@/lib/pricing";
-import { panelCartItem, publicPanels, shelterCoverPhoto, shelterLocation, summariseShelter } from "@/lib/shelters";
+import { shelterCartItem, shelterCoverPhoto, shelterDisplayArea, shelterLocation, summariseShelter } from "@/lib/shelters";
 import type { AppSettings, HoardingStatus, HoardingWithPhotos, ShelterWithDetails } from "@/lib/types";
 
 export const MEDIA_CATEGORIES = ["hoarding", "shelter"] as const;
@@ -56,16 +56,16 @@ export interface MediaListing {
   searchText: string;
   href: string;
   photo?: string;
-  /** Hoarding: effective monthly rate. Shelter: cheapest panel or package ("from"). */
+  /** Hoarding: effective monthly rate. Shelter: the single package price. */
   price: number | null;
-  /** Hoarding: its area. Shelter: smallest and largest customer-visible panel. */
+  /** Hoarding: its area. Shelter: combined front, side and back display area. */
   minArea: number;
   maxArea: number;
   available: boolean;
   status: HoardingStatus;
   lat: number | null;
   lng: number | null;
-  /** What "Select all" adds: the hoarding itself, or a shelter's available, individually sold panels. */
+  /** What "Select all" adds: the hoarding itself, or the whole bus shelter package. */
   selectable: CartItem[];
 }
 
@@ -94,8 +94,7 @@ export function hoardingListing(h: HoardingWithPhotos, settings: AppSettings): M
 
 export function shelterListing(s: ShelterWithDetails): MediaListing {
   const summary = summariseShelter(s);
-  const panels = publicPanels(s);
-  const areas = panels.map((p) => p.area_sqft);
+  const area = shelterDisplayArea(s);
   return {
     category: "shelter",
     id: s.id,
@@ -107,17 +106,14 @@ export function shelterListing(s: ShelterWithDetails): MediaListing {
     searchText: [s.code, s.name, s.district, s.area, s.road, s.address, s.landmarks, s.route_info].join(" ").toLowerCase(),
     href: `/bus-shelter-advertising/${s.code}`,
     photo: shelterCoverPhoto(s),
-    price: summary.fromPrice,
-    minArea: areas.length ? Math.min(...areas) : 0,
-    maxArea: areas.length ? Math.max(...areas) : 0,
-    available: summary.availablePanels > 0,
+    price: summary.price,
+    minArea: area,
+    maxArea: area,
+    available: summary.status === "available",
     status: summary.status,
     lat: s.lat,
     lng: s.lng,
-    selectable:
-      s.status === "available"
-        ? panels.filter((p) => p.sold_individually && p.status === "available").map((p) => panelCartItem(s, p))
-        : [],
+    selectable: s.status === "available" ? [shelterCartItem(s)] : [],
   };
 }
 
@@ -127,7 +123,7 @@ export function matchesMediaFilters(l: MediaListing, f: MediaFilters) {
   if (f.area && l.area !== f.area) return false;
   if (f.q && !l.searchText.includes(f.q.toLowerCase())) return false;
   if (f.maxPrice != null && (l.price == null || l.price > f.maxPrice)) return false;
-  // Size ranges overlap: a shelter matches if any of its panels fits.
+  // Size ranges overlap: a shelter matches on its combined display area.
   if (f.minArea != null && l.maxArea < f.minArea) return false;
   if (f.maxArea != null && (l.maxArea === 0 || l.minArea > f.maxArea)) return false;
   if (f.availableOnly && !l.available) return false;
@@ -135,6 +131,6 @@ export function matchesMediaFilters(l: MediaListing, f: MediaFilters) {
 }
 
 export function mediaMapSubtitle(l: MediaListing) {
-  const price = l.price == null ? "" : ` · ${l.category === "shelter" ? "from " : ""}${formatINR(l.price)}/mo`;
+  const price = l.price == null ? "" : ` · ${formatINR(l.price)}/mo`;
   return `${MEDIA_CATEGORY_LABELS[l.category]} · ${l.location}${price}`;
 }

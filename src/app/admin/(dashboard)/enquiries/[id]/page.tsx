@@ -163,7 +163,7 @@ export default async function EnquiryDetailPage({ params }: PageProps<"/admin/en
                       </td>
                       <td className="text-right">{formatINR(Number(item.monthly_rate))}</td>
                       <td className="text-right text-navy-600">{item.one_time_charges ? formatINR(Number(item.one_time_charges)) : "—"}</td>
-                      <td>{item.shelter_panels ? <HoardingStatusBadge status={item.shelter_panels.status} /> : <span className="text-xs text-navy-400">Package</span>}</td>
+                      <td>{item.shelter_panels ? <HoardingStatusBadge status={item.shelter_panels.status} /> : <span className="text-xs text-navy-400">{item.package_id ? "Package" : "Bus stop"}</span>}</td>
                     </tr>
                   ))}
                 </tbody>

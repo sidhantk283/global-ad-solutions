@@ -8,9 +8,9 @@ import { DownloadLink } from "@/components/ui/download-link";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { requireStaff } from "@/lib/auth";
 import { listShelters, parseShelterFilters } from "@/lib/data/shelters";
-import { formatDate, formatINR, todayISO } from "@/lib/format";
+import { formatDate, formatINR, formatSize, todayISO } from "@/lib/format";
 import { isPermissionVerified, permissionState } from "@/lib/permissions";
-import { shelterCoverPhoto, shelterLocation, summariseShelter } from "@/lib/shelters";
+import { shelterCoverPhoto, shelterDisplayFaces, shelterLocation, summariseShelter } from "@/lib/shelters";
 import { DISTRICTS } from "@/lib/types";
 
 export const metadata = { title: "Bus shelters" };
@@ -55,7 +55,7 @@ export default async function AdminSheltersPage({ searchParams }: PageProps<"/ad
         ) : (
           <EmptyState
             title="No bus shelters yet"
-            description="Add a bus shelter, then its advertising panels, packages and photos."
+            description="Add a bus shelter with front, side and back display sizes and one package price."
             action={session.canEdit ? <ButtonLink href="/admin/bus-shelters/new" variant="gold">Add bus shelter</ButtonLink> : null}
           />
         )
@@ -66,8 +66,8 @@ export default async function AdminSheltersPage({ searchParams }: PageProps<"/ad
               <tr>
                 <th>Shelter</th>
                 <th>Location</th>
-                <th>Panels free</th>
-                <th className="text-right">From</th>
+                <th>Displays</th>
+                <th className="text-right">Price</th>
                 <th>Status</th>
                 <th>Permission</th>
                 <th>Web</th>
@@ -77,6 +77,7 @@ export default async function AdminSheltersPage({ searchParams }: PageProps<"/ad
               {shelters.map((s) => {
                 const photo = shelterCoverPhoto(s);
                 const summary = summariseShelter(s);
+                const faces = shelterDisplayFaces(s);
                 return (
                   <tr key={s.id} className="hover:bg-navy-50/40">
                     <td>
@@ -91,8 +92,12 @@ export default async function AdminSheltersPage({ searchParams }: PageProps<"/ad
                       </Link>
                     </td>
                     <td className="text-navy-600">{shelterLocation(s)}</td>
-                    <td className="whitespace-nowrap">{summary.availablePanels} of {summary.panelCount}</td>
-                    <td className="text-right font-medium whitespace-nowrap">{summary.fromPrice != null ? formatINR(summary.fromPrice) : "—"}</td>
+                    <td className="text-xs text-navy-600">
+                      {faces.length
+                        ? faces.map((f) => <span key={f.key} className="block whitespace-nowrap">{f.label}: {formatSize(f.width_ft, f.height_ft)}</span>)
+                        : "—"}
+                    </td>
+                    <td className="text-right font-medium whitespace-nowrap">{summary.price != null ? formatINR(summary.price) : "—"}</td>
                     <td><HoardingStatusBadge status={summary.status} /></td>
                     <td>
                       <PermissionBadge state={permissionState(s, today)} verified={isPermissionVerified(s, today)} />

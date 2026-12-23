@@ -1,17 +1,20 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Lightbulb, MapPin, PanelsTopLeft, ShieldCheck } from "lucide-react";
+import { ArrowRight, MapPin, Maximize2, ShieldCheck } from "lucide-react";
+import { AddToEnquiryButton } from "@/components/public/cart-button";
 import { HoardingStatusBadge } from "@/components/ui/badges";
-import { formatINR, todayISO } from "@/lib/format";
+import { formatINR, formatSize, todayISO } from "@/lib/format";
 import { isPermissionVerified } from "@/lib/permissions";
-import { shelterCoverPhoto, shelterLocation, summariseShelter } from "@/lib/shelters";
+import { shelterCartItem, shelterCoverPhoto, shelterDisplayFaces, shelterLocation, summariseShelter } from "@/lib/shelters";
 import type { ShelterWithDetails } from "@/lib/types";
 import { PhotoPlaceholder } from "./hoarding-card";
 
 export function ShelterCard({ shelter }: { shelter: ShelterWithDetails }) {
   const summary = summariseShelter(shelter);
+  const faces = shelterDisplayFaces(shelter);
   const photo = shelterCoverPhoto(shelter);
   const href = `/bus-shelter-advertising/${shelter.code}`;
+  const lead = faces[0];
 
   return (
     <article className="card group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-xl">
@@ -45,13 +48,14 @@ export function ShelterCard({ shelter }: { shelter: ShelterWithDetails }) {
           {shelter.road ? <span className="text-navy-300">· {shelter.road}</span> : null}
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-navy-700">
-          <span className="inline-flex items-center gap-1.5">
-            <PanelsTopLeft className="size-3.5 text-navy-400" />
-            {summary.availablePanels} of {summary.panelCount} face{summary.panelCount === 1 ? "" : "s"} available
-          </span>
-          {summary.backlit ? (
-            <span className="inline-flex items-center gap-1 text-xs text-navy-500"><Lightbulb className="size-3.5" /> Backlit</span>
-          ) : null}
+          {lead ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Maximize2 className="size-3.5 text-navy-400" />
+              {faces.map((f) => `${f.label.replace(" display", "").replace(" panel", "")} ${formatSize(f.width_ft, f.height_ft)}`).join(" · ")}
+            </span>
+          ) : (
+            <span className="text-navy-400">Display sizes on request</span>
+          )}
           {isPermissionVerified(shelter, todayISO()) ? (
             <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700" title="Permission verified by GoanAds">
               <ShieldCheck className="size-3.5" /> Verified
@@ -60,15 +64,18 @@ export function ShelterCard({ shelter }: { shelter: ShelterWithDetails }) {
         </div>
         <div className="mt-auto flex items-end justify-between gap-3 pt-5">
           <div>
-            <p className="text-[11px] tracking-wide text-navy-400 uppercase">From</p>
+            <p className="text-[11px] tracking-wide text-navy-400 uppercase">Package price</p>
             <p className="font-display text-xl font-semibold text-navy-950">
-              {summary.fromPrice != null ? `${formatINR(summary.fromPrice)}` : "On request"}
-              {summary.fromPrice != null ? <span className="text-sm font-normal text-navy-400"> /month</span> : null}
+              {summary.price != null ? `${formatINR(summary.price)}` : "On request"}
+              {summary.price != null ? <span className="text-sm font-normal text-navy-400"> /month</span> : null}
             </p>
           </div>
-          <Link href={href} className="inline-flex items-center gap-1 text-sm font-semibold text-navy-800 hover:text-gold-700">
-            View panels <ArrowRight className="size-4" />
-          </Link>
+          <div className="flex flex-col items-end gap-2">
+            {shelter.status !== "inactive" ? <AddToEnquiryButton item={shelterCartItem(shelter)} size="sm" /> : null}
+            <Link href={href} className="inline-flex items-center gap-1 text-sm font-semibold text-navy-800 hover:text-gold-700">
+              View details <ArrowRight className="size-4" />
+            </Link>
+          </div>
         </div>
       </div>
     </article>

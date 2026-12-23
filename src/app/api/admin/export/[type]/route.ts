@@ -16,19 +16,9 @@ const EXPORTERS: Record<string, Exporter> = {
     };
   },
   async "bus-shelters"(supabase) {
-    const { data } = await supabase
-      .from("bus_shelters")
-      .select("*, shelter_panels(face, label, width_ft, height_ft, area_sqft, backlit, monthly_price, installation_charge, printing_charge, sold_individually, status, sort_order, archived_at)")
-      .order("code");
-    const headers = ["Shelter ID", "Previous IDs", "Bus stop", "District", "Village / area", "Road", "Address", "Latitude", "Longitude", "Route info", "Traffic direction", "Lighting", "Lighting timings", "Shelter status", "Panel", "Panel label", "Width ft", "Height ft", "Area sq.ft", "Backlit", "Monthly price", "Installation", "Printing", "Sold individually", "Panel status", "Permission", "Permission no.", "Permission expiry", "Permission verified", "Published", "Archived", "Google Maps"];
-    type PanelRow = { face: string; label: string; width_ft: number; height_ft: number; area_sqft: number; backlit: boolean; monthly_price: number; installation_charge: number | null; printing_charge: number | null; sold_individually: boolean; status: string; sort_order: number; archived_at: string | null };
-    const rows = (data ?? []).flatMap((s) => {
-      const shelter = [s.code, (s.previous_codes ?? []).join("; "), s.name, s.district, s.area, s.road, s.address, s.lat, s.lng, s.route_info, s.facing, s.illumination, s.lighting_timings, s.status];
-      const tail = [s.permission_status, s.permission_number, s.permission_expiry, s.permission_verified_at ? "yes" : "no", s.is_published, s.archived_at ? "yes" : "no", s.maps_url];
-      const panels = ((s.shelter_panels ?? []) as PanelRow[]).filter((p) => !p.archived_at).sort((a, b) => a.sort_order - b.sort_order);
-      if (!panels.length) return [[...shelter, ...Array(11).fill(null), ...tail]];
-      return panels.map((p) => [...shelter, p.face, p.label, p.width_ft, p.height_ft, p.area_sqft, p.backlit, p.monthly_price, p.installation_charge, p.printing_charge, p.sold_individually, p.status, ...tail]);
-    });
+    const { data } = await supabase.from("bus_shelters").select("*").order("code");
+    const headers = ["Shelter ID", "Previous IDs", "Bus stop", "District", "Village / area", "Road", "Address", "Latitude", "Longitude", "Route info", "Traffic direction", "Lighting", "Lighting timings", "Front width ft", "Front height ft", "Side width ft", "Side height ft", "Back width ft", "Back height ft", "Package price", "Other charges", "Other charges note", "Shelter status", "Permission", "Permission no.", "Permission expiry", "Permission verified", "Published", "Archived", "Google Maps", "Additional notes"];
+    const rows = (data ?? []).map((s) => [s.code, (s.previous_codes ?? []).join("; "), s.name, s.district, s.area, s.road, s.address, s.lat, s.lng, s.route_info, s.facing, s.illumination, s.lighting_timings, s.front_width_ft, s.front_height_ft, s.side_width_ft, s.side_height_ft, s.back_width_ft, s.back_height_ft, s.monthly_price, s.other_charges, s.other_charges_note, s.status, s.permission_status, s.permission_number, s.permission_expiry, s.permission_verified_at ? "yes" : "no", s.is_published, s.archived_at ? "yes" : "no", s.maps_url, s.additional_notes]);
     return { headers, rows };
   },
   async clients(supabase) {

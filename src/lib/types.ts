@@ -130,6 +130,13 @@ export interface BusShelter {
   maps_url: string | null;
   illumination: string;
   lighting_timings: string;
+  front_width_ft: number | null;
+  front_height_ft: number | null;
+  side_width_ft: number | null;
+  side_height_ft: number | null;
+  back_width_ft: number | null;
+  back_height_ft: number | null;
+  monthly_price: number;
   other_charges: number | null;
   other_charges_note: string;
   additional_notes: string;

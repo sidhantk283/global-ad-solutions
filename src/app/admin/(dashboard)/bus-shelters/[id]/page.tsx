@@ -10,8 +10,6 @@ import { getShelterById } from "@/lib/data/shelters";
 import { formatDate, todayISO } from "@/lib/format";
 import { isPermissionVerified, PERMISSION_LABELS, permissionState } from "@/lib/permissions";
 import { archiveShelter, restoreShelter, setShelterPermissionVerified } from "../actions";
-import { PackageManager } from "../package-manager";
-import { PanelManager } from "../panel-manager";
 import { ShelterForm } from "../shelter-form";
 import { ShelterPhotoManager } from "../shelter-photo-manager";
 
@@ -51,7 +49,7 @@ export default async function EditShelterPage({ params, searchParams }: PageProp
                 <ActionButton
                   variant="danger"
                   action={archiveShelter.bind(null, shelter.id)}
-                  confirmText={`Archive ${shelter.code}? It will be hidden from the website and staff lists. Panels, photos and enquiry history are kept, and you can restore it later.`}
+                  confirmText={`Archive ${shelter.code}? It will be hidden from the website and staff lists. Photos and enquiry history are kept, and you can restore it later.`}
                 >
                   <Archive className="size-4" /> Archive
                 </ActionButton>
@@ -61,7 +59,7 @@ export default async function EditShelterPage({ params, searchParams }: PageProp
         }
       />
       <div className="space-y-6">
-        {sp.created ? <Alert tone="success">Bus shelter created. Now add its advertising panels, packages and photographs below.</Alert> : null}
+        {sp.created ? <Alert tone="success">Bus shelter created. Add display sizes, the package price and photographs below.</Alert> : null}
         {archived ? (
           <Alert tone="warning">
             Archived on {formatDate(shelter.archived_at)}. This shelter is hidden from the website and new enquiries.
@@ -70,14 +68,12 @@ export default async function EditShelterPage({ params, searchParams }: PageProp
         ) : null}
         {!archived && shelter.status !== "available" ? (
           <Alert tone="warning">
-            The whole shelter is marked {shelter.status === "inactive" ? "inactive (hidden from the website)" : "under maintenance"}, which overrides
-            the individual panel statuses.
+            This bus stop is marked {shelter.status === "inactive" ? "inactive (hidden from the website)" : "under maintenance"}.
           </Alert>
         ) : null}
 
-        <PanelManager shelterId={shelter.id} panels={shelter.shelter_panels} canEdit={session.canEdit} />
-        <PackageManager shelterId={shelter.id} packages={shelter.shelter_packages} panels={shelter.shelter_panels} canEdit={session.canEdit} />
-        <ShelterPhotoManager shelterId={shelter.id} photos={shelter.bus_shelter_photos} panels={shelter.shelter_panels} canEdit={session.canEdit} />
+        {session.canEdit ? <ShelterForm shelter={shelter} /> : null}
+        <ShelterPhotoManager shelterId={shelter.id} photos={shelter.bus_shelter_photos} canEdit={session.canEdit} />
 
         <section className="card p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -115,7 +111,6 @@ export default async function EditShelterPage({ params, searchParams }: PageProp
           </div>
         </section>
 
-        {session.canEdit ? <ShelterForm shelter={shelter} /> : null}
       </div>
     </>
   );

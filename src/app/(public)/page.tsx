@@ -46,7 +46,7 @@ export default async function HomePage() {
   const featured = (featuredHoardings.length ? featuredHoardings : all).slice(0, 6 - featuredShelters.length);
   const heroImage = settings.hero_image_url || featured.map(primaryPhoto).find(Boolean);
   const available = all.filter((h) => h.status === "available").length;
-  const freeFaces = shelters.reduce((n, s) => n + summariseShelter(s).availablePanels, 0);
+  const availableShelters = shelters.filter((s) => summariseShelter(s).status === "available").length;
   const hoardingPhoto = [...featuredHoardings, ...all].map(primaryPhoto).find(Boolean);
   const shelterPhoto = [...featuredShelters, ...shelters].map(shelterCoverPhoto).find(Boolean);
 
@@ -63,10 +63,10 @@ export default async function HomePage() {
     },
     {
       title: "Bus Shelter & Bus Stop Advertising",
-      body: "Street-level panels where commuters wait every day. Book a single face, a backlit panel, or brand the whole shelter.",
-      formats: ["Front & back panels", "Side panels", "Backlit faces", "Full shelter branding"],
+      body: "Street-level advertising where commuters wait every day. Each bus stop is offered as one package with front, side and back displays.",
+      formats: ["Front displays", "Side displays", "Back panels", "Full shelter package"],
       count: shelters.length
-        ? `${shelters.length} bus shelter${shelters.length === 1 ? "" : "s"} · ${freeFaces} face${freeFaces === 1 ? "" : "s"} available`
+        ? `${shelters.length} bus shelter${shelters.length === 1 ? "" : "s"} · ${availableShelters} available now`
         : "Listings coming soon",
       href: "/bus-shelter-advertising",
       cta: "Explore bus shelters",
@@ -125,7 +125,7 @@ export default async function HomePage() {
               shelters.length
                 ? { k: "Bus shelters", v: shelters.length }
                 : { k: "Districts", v: new Set(all.map((h) => h.district).filter(Boolean)).size },
-              { k: "Spaces available", v: available + freeFaces },
+              { k: "Spaces available", v: available + availableShelters },
             ].map((s) => (
               <div key={s.k}>
                 <dt className="text-xs tracking-wide text-navy-300 uppercase">{s.k}</dt>
@@ -258,7 +258,7 @@ export default async function HomePage() {
             <p className="eyebrow">Contact</p>
             <h2 className="mt-2 font-display text-3xl font-semibold">Plan your next campaign with us</h2>
             <p className="mt-4 text-navy-600">
-              Shortlist hoardings and bus shelter panels, send an enquiry, and our team will share availability and a tailored proposal.
+              Shortlist hoardings and bus shelters, send an enquiry, and our team will share availability and a tailored proposal.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/enquiry" variant="primary">Send an enquiry</ButtonLink>

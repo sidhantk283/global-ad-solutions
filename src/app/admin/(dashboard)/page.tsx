@@ -11,8 +11,7 @@ import { PERMISSION_WARNING_DAYS, permissionState } from "@/lib/permissions";
 import { campaignMonths } from "@/lib/pricing";
 import { HOARDING_STATUS_META } from "@/lib/status";
 import { createClient } from "@/lib/supabase/server";
-import { effectivePanelStatus } from "@/lib/shelters";
-import { HOARDING_STATUSES, type Enquiry, type Hoarding, type HoardingStatus, type ShelterStatus } from "@/lib/types";
+import { HOARDING_STATUSES, type Enquiry, type Hoarding, type HoardingStatus } from "@/lib/types";
 
 export const metadata = { title: "Dashboard" };
 
@@ -48,7 +47,7 @@ export default async function DashboardPage() {
       supabase.from("pitch_proposals").select("id", { count: "exact", head: true }).in("status", ["draft", "sent"]),
       supabase
         .from("bus_shelters")
-        .select("id, code, name, status, permission_status, permission_number, permission_expiry, permission_verified_at, shelter_panels(status, archived_at)")
+        .select("id, code, name, status, permission_status, permission_number, permission_expiry, permission_verified_at")
         .is("archived_at", null),
     ]);
 
@@ -66,12 +65,7 @@ export default async function DashboardPage() {
   const unrecorded = permissionSites.filter((h) => permissionState(h as PermissionRow, today) === "missing").length;
 
   const liveShelters = (shelters ?? []).filter((s) => s.status !== "inactive");
-  const shelterPanels = liveShelters.flatMap((s) =>
-    ((s.shelter_panels ?? []) as { status: HoardingStatus; archived_at: string | null }[])
-      .filter((p) => !p.archived_at && p.status !== "inactive")
-      .map((p) => ({ status: effectivePanelStatus(s as { status: ShelterStatus }, p) })),
-  );
-  const freePanels = shelterPanels.filter((p) => p.status === "available").length;
+  const availableShelters = liveShelters.filter((s) => s.status === "available").length;
 
   type Item = { start_date: string; end_date: string; monthly_rate: number; hoardings: { code: string; name: string } | null; bookings: { id: string; code: string; status: string; clients: { company: string } | null } | null };
   const items = (bookingItems ?? []) as unknown as Item[];
@@ -164,7 +158,7 @@ export default async function DashboardPage() {
               <Link href="/admin/bus-shelters" className="text-xs font-semibold text-navy-700 hover:underline">Manage</Link>
             </div>
             <p className="mt-1 text-navy-600">
-              {liveShelters.length} shelter{liveShelters.length === 1 ? "" : "s"} · {freePanels} of {shelterPanels.length} panel{shelterPanels.length === 1 ? "" : "s"} available
+              {liveShelters.length} shelter{liveShelters.length === 1 ? "" : "s"} · {availableShelters} available
             </p>
           </div>
 

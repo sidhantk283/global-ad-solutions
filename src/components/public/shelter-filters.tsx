@@ -33,7 +33,7 @@ export function ShelterFilters({ filters, areas, view }: { filters: Filters; are
       <div className="flex flex-col justify-end gap-2">
         <label className="flex items-center gap-2 text-sm text-navy-700">
           <input type="checkbox" name="available" value="1" defaultChecked={filters.availableOnly} className="size-4 accent-navy-900" />
-          Available faces only
+          Available only
         </label>
         <div className="flex items-center gap-2">
           <Button type="submit" className="flex-1"><SlidersHorizontal className="size-4" /> Apply</Button>

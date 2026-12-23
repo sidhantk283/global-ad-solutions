@@ -4,7 +4,7 @@ import type { CartItem } from "@/components/public/enquiry-cart";
 import { MAX_ENQUIRY_ITEMS, addCartItems } from "@/lib/cart";
 import { matchesMediaFilters, parseMediaFilters, shelterListing, type MediaListing } from "@/lib/media";
 import { isNavActive } from "@/lib/nav";
-import type { ShelterPanel, ShelterWithDetails } from "@/lib/types";
+import type { ShelterWithDetails } from "@/lib/types";
 
 function listing(over: Partial<MediaListing> = {}): MediaListing {
   return {
@@ -60,13 +60,13 @@ describe("matchesMediaFilters", () => {
     assert.equal(matchesMediaFilters(listing(), { q: "margao" }), false);
   });
 
-  it("uses a shelter's from-price and excludes spaces priced on request", () => {
+  it("uses a shelter's package price and excludes spaces priced on request", () => {
     assert.equal(matchesMediaFilters(shelter, { maxPrice: 15000 }), true);
     assert.equal(matchesMediaFilters(listing(), { maxPrice: 15000 }), false);
     assert.equal(matchesMediaFilters(listing({ price: null }), { maxPrice: 15000 }), false);
   });
 
-  it("matches a shelter when any panel fits the size range", () => {
+  it("matches a shelter on its combined display area", () => {
     assert.equal(matchesMediaFilters(shelter, { minArea: 30 }), true);
     assert.equal(matchesMediaFilters(shelter, { minArea: 50 }), false);
     assert.equal(matchesMediaFilters(shelter, { maxArea: 30 }), true);
@@ -80,31 +80,25 @@ describe("matchesMediaFilters", () => {
 });
 
 describe("shelterListing select-all items", () => {
-  const panel = (id: string, over: Partial<ShelterPanel> = {}): ShelterPanel => ({
-    id, shelter_id: "s1", face: "front", label: "", width_ft: 10, height_ft: 4, area_sqft: 40, backlit: false, monthly_price: 15000,
-    installation_charge: null, printing_charge: null, sold_individually: true, status: "available", sort_order: 0, archived_at: null, ...over,
-  });
   const shelter = {
     id: "s1", code: "GAS-BS-001", name: "Porvorim", district: "North Goa", area: "Porvorim", road: "", address: "", landmarks: "", route_info: "",
-    lat: null, lng: null, status: "available", bus_shelter_photos: [], shelter_packages: [],
-    shelter_panels: [
-      panel("free"),
-      panel("booked", { face: "rear", status: "booked" }),
-      panel("package-only", { face: "left", sold_individually: false, area_sqft: 24 }),
-      panel("off", { face: "right", status: "inactive", area_sqft: 99 }),
-    ],
+    lat: null, lng: null, status: "available", bus_shelter_photos: [], shelter_packages: [], shelter_panels: [],
+    front_width_ft: 10, front_height_ft: 4, side_width_ft: 4, side_height_ft: 6, back_width_ft: 10, back_height_ft: 4,
+    monthly_price: 150000, other_charges: null,
   } as unknown as ShelterWithDetails;
 
-  it("adds only available panels that are sold individually", () => {
+  it("adds the whole available bus stop as one enquiry item", () => {
     const l = shelterListing(shelter);
-    assert.deepEqual(l.selectable.map((i) => i.id), ["free"]);
-    assert.equal(l.selectable[0].status, "available");
+    assert.deepEqual(l.selectable.map((i) => i.id), ["s1"]);
+    assert.equal(l.selectable[0].kind, "shelter");
+    assert.equal(l.selectable[0].monthlyRate, 150000);
+    assert.equal(l.price, 150000);
   });
 
-  it("measures size from customer-visible panels only", () => {
+  it("measures size from the combined front, side and back displays", () => {
     const l = shelterListing(shelter);
-    assert.equal(l.minArea, 24);
-    assert.equal(l.maxArea, 40);
+    assert.equal(l.minArea, 104);
+    assert.equal(l.maxArea, 104);
   });
 
   it("offers nothing to select while the shelter is under maintenance", () => {

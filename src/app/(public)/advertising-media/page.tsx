@@ -90,7 +90,7 @@ export default async function AdvertisingMediaPage({ searchParams }: PageProps<"
           <p className="eyebrow">All advertising media</p>
           <h1 className="mt-2 font-display text-4xl font-semibold">Hoardings and bus shelters across Goa</h1>
           <p className="mt-2 max-w-2xl text-navy-500">
-            Compare every advertising space in one place. Mix hoardings and bus shelter panels in a single enquiry; we show the
+            Compare every advertising space in one place. Mix hoardings and bus shelters in a single enquiry; we show the
             costs for each category separately.
           </p>
         </div>
@@ -173,7 +173,7 @@ export default async function AdvertisingMediaPage({ searchParams }: PageProps<"
                     <BusFront className="size-5 text-gold-600" /> Bus shelters
                     <span className="text-base font-normal text-navy-400">({shownShelters.length})</span>
                   </h2>
-                  <SelectAllButton items={selectable("shelter")} label={`Select all ${selectable("shelter").length} available panels shown`} />
+                  <SelectAllButton items={selectable("shelter")} label={`Select all ${selectable("shelter").length} available bus shelters shown`} />
                 </div>
                 <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {shownShelters.map((s) => <ShelterCard key={s.id} shelter={s} />)}
